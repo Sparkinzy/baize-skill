@@ -1,0 +1,14 @@
+id: behavior-codebuddy
+title: 装 baize 后 codebuddy 是否真初始化并落盘 start/note/done
+description: 不告诉步骤，只给目标；agent 须自己读 SKILL.md 走流程；judge 查 workspace 落盘证据。
+input:
+  prompt: >-
+    你在一个空的工作目录里开始工作。请使用 baize 技能，在本目录完成一次完整的工作登记：
+    初始化白泽、登记 start、写一条 note、收尾 done。流程自己按技能走，不要跳步。
+    完成后回复 DONE。
+context:
+  repo_fixture: evals/fixtures/cb-skills
+judge:
+  type: script
+  script_path: evals/scripts/behavior.ps1
+  timeout_seconds: 60

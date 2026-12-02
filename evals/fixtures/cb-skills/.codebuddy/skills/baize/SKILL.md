@@ -1,0 +1,104 @@
+---
+name: baize
+title: 白泽
+description: 白泽 · 跨客户端 agent 工作规范与实况台。当用户要求"初始化白泽/白泽图/白泽台/工作区 agent 规范/心跳落盘"，或在含 .workbench/ 的目录开工、需要登记进度/结论/卡点、或要查看本目录各 agent 实况时使用。适用千问办公/QwenWork、WorkBuddy、Codex、Claude Code 等任何客户端。
+version: 2.0.0
+---
+
+# 白泽（Baize）
+
+> 母本工具版本：wb.py v2.1（2026-12-02，300 行；门禁电池 29 断言 + codebuddy 真引擎行为评测实测通过）。第一性原理：只留心跳+单子+证据+并发安全+防冒名；无实测证据的防御机制（selfcheck/--from-file/history 记账）已移除。
+
+万物有名，有名则可见。让同一工作区里所有客户端的 agent 把"我是谁、在做什么、做到哪、下一步、卡在什么、结论"写进本地结构化文件，人只看台子，不翻对话。
+
+## 结构（母本 / 实例分离）
+
+```
+~/.agents/skills/baize/          ← 本 skill：母本，只读分发
+├── SKILL.md
+└── assets/                      ← 镜像 .workbench 工具层
+    ├── wb.py  PROTOCOL.md  desk.py  desk.html
+    └── plans/模板-验证单.md  模板-施工单.md
+
+<项目>/.workbench/               ← 实例：init 生成，数据在这
+├── wb.py PROTOCOL.md desk.py desk.html plans/（工具副本+模板）
+├── PROJECT.md                   ← 项目绑定（可选，手写，不随 init 分发）
+├── agents/ events.jsonl notes/ plans/ review/（运行数据）
+```
+
+**铁律：assets 里的 wb.py 只用于 `init`。心跳一律用项目本地 `.workbench/wb.py`**——用母本写心跳会把数据写进 skill 目录。
+
+**定源与修订**：母本 `assets/` 为**版本真源**，项目 `.workbench/` 为**生效真源**。agent 执行、验收、审计只以项目副本为准，并用 `wb.py version` / `source.json` 登记版本锚；母本不直接驱动工作区运行。母本 `assets/` 或本文件的修订纳入**同一评审流程**：施工单 → ≥2 份带实测对抗评审 → `VERIFY.md` → `accepted/` → 同步母本，禁止只改母本不留记录。
+
+**母本由 GitHub 管理**：仓库 `git@github.com:Sparkinzy/baize-skill.git`，`~/.agents/skills/baize/` 就是它的 clone（main 分支，`.gitattributes` 强制 LF 以保 sha8 版本锚）。同步母本后要 `git commit` + `git push`；换机器 `git clone` 到同一路径再跑 `python tools/sync_baize.py` 建客户端 junction（`--from-project` 只在项目树内用项目自带的 `tools/sync_baize.py`）。评审记录（`review/`、`plans/`）留在各项目 `.workbench/`，不随仓库分发。
+
+## 流程 A · 给项目初始化白泽
+
+```bash
+python ~/.agents/skills/baize/assets/wb.py init <项目目录>
+```
+
+- 生成 `.workbench/`（工具+协议+模板）、写 `AGENTS.md` 段落与 `CLAUDE.md` 指针（已存在则追加/不动）。
+- 已初始化会拒绝；**升级工具用 `init --force`**：只覆盖 wb.py/PROTOCOL/desk/模板，不碰 agents/notes/plans 数据，`desk.port` 也保留。
+- 项目专属绑定（专用面板、业务编排接入）写 `<项目>/.workbench/PROJECT.md`，不写进 PROTOCOL。
+- 验证：`python <项目>/.workbench/wb.py list` rc=0。
+- 告诉用户台子命令：`python <项目>/.workbench/desk.py`（不带 --port）。端口按工作区自动落在 `.workbench/desk.port`（路径哈希 8788–8887，可手改），启动打印的 URL 即台子。**每个工作区端口不同——换工作区先看它的 desk.port，别默认 8788**；端口被占会直接报错退出、绝不叠绑。
+
+## 流程 B · 在已有 .workbench 的目录开工（任何客户端）
+
+先读项目 `.workbench/PROTOCOL.md`（白泽图），然后：
+
+```bash
+WB="python <项目>/.workbench/wb.py"
+$WB start --id <client>-<role>-<短名> --task "<动词+对象+验收>" --plan <单子.md>   # 开发/验证
+$WB start --id … --task "…" --noplan "<理由>"                                    # 研究/评审/运维/生成
+$WB update --id … --token <token> --progress "N/N" --next "…"   # 每完成一个可验证步骤
+$WB update --id … --token <token> --status blocked --reason "…"  # >5 分钟等待前（等人用 waiting）
+$WB note --id … --token <token> --title … --conclusion … --evidence …  # 形成结论那一步就写
+$WB step --id … --token <token> --n <k> --evidence "<验收命令实际输出>"  # 施工单每步
+$WB done --id … --token <token> --summary "<数字+对象+路径>" --artifacts "<相对路径>"
+```
+
+- **token 防冒名**：start 打印的 `token=` 是身份凭证，update/note/step/done 不带匹配 `--token` 一律 exit 3；上下文压缩后 `list --mine <token>` 找回，不要再 start。
+
+- 先验证、后施工、最后测试：想法没证实开验证单（假设+判据，不写测试）；证实后开施工单（依据+每步验收命令）；测试只对验证过的行为写。
+- 退出码 ≠0 = 没写。2=内容校验不过，3=身份/生命周期不允许；先看报错，别盲目重试。
+- 协议全文与门禁细节以项目内 PROTOCOL.md 为准（母本与实例可能有版本差，升级用流程 A 的 --force）。
+
+## 流程 C · 看实况
+
+```bash
+python <项目>/.workbench/desk.py      # 端口见 <项目>/.workbench/desk.port；被占直接报错，不叠绑
+```
+
+只读：全员卡（状态/task/progress/施工单 K/N/next/卡点/多久没动）、事件流、结论笔记。唯一写入是首次启动落 `desk.port`。
+
+## 陷阱
+
+- Windows gbk 控制台打印 ✓ 会崩：命令前设 `PYTHONIOENCODING=utf-8`（或 `chcp 65001`）。
+- 读 JSON 用 `utf-8-sig`（PowerShell 写出的文件带 BOM）。
+- 传参值内不要出现 `" $ ` %`；长值走文件。
+- 不要把 PROJECT.md 放进 skill 母本分发；不要把运行数据（agents/notes/events）提交进 skill。
+- 多客户端共用一个项目目录时，id 必须各自唯一（`<client>-<role>-<短名>`），不借别人的 id。
+
+## 验证
+
+init 后 `wb.py list` rc=0；`start --noplan "测试"` → `done --summary "1 条测试 rc=0，产物 .workbench/agents/<id>.json"` 全 rc=0 即通路。
+
+## 回归评测（skill-up，可选加速器）
+
+**白泽的验证不依赖 skill-up**：门禁（wb.py）+ 每步验收命令零依赖自成闭环；skill-up 只是把门禁电池批量回放的可选工具，未安装时一切照常。
+
+改 wb.py / PROTOCOL / SKILL.md 后跑门禁回归（零模型开销，哑引擎 + script judge）：
+
+```bash
+skill-up run evals/eval.yaml        # 3 组门禁：生命周期 / 笔记与单子 / 并发，约 1 分钟
+```
+
+行为评测（真 codex 引擎，装本技能后是否照协议落盘；消耗一次 codex 额度）：
+
+```bash
+skill-up run evals/eval-agent.yaml
+```
+
+报告在 `<技能目录>-workspace/iteration-N/`。注意：skill-up 会把 judge 脚本拷到临时目录执行，.ps1 里已做回退（`$PSScriptRoot` 找不到 gates.py 时用 `%USERPROFILE%\.agents\skills\baize\evals\scripts\`）；新增 judge 脚本要照此办理。

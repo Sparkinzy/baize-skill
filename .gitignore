@@ -1,0 +1,29 @@
+# Python 字节码
+__pycache__/
+*.pyc
+
+# 运行数据：直接运行 assets/wb.py 时 ROOT=assets/，会在此落 agents/ notes/ events.jsonl *.lock
+assets/agents/
+assets/notes/
+assets/events.jsonl
+assets/source.json
+assets/*.lock
+
+# 直接运行 assets/desk.py 会落 desk.port
+assets/desk.port
+assets/.workbench/
+
+# assets/plans 只分发模板（wb.py init 只拷 模板-*.md）
+assets/plans/*
+!assets/plans/模板-*.md
+
+# skill-up 运行产物与技能打包产物
+.skill-up*
+*-workspace/
+*.skill
+
+# 编辑器 / 系统杂项
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

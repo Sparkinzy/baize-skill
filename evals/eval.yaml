@@ -1,0 +1,28 @@
+schema_version: v1alpha1
+
+# 白泽门禁回归：哑引擎（零模型开销）+ script judge 直跑 wb.py 门禁电池
+environment:
+  type: none
+
+engine:
+  name: gate-dummy
+  custom:
+    transport: local
+    response_format: session_result
+    local:
+      command: python
+      args:
+        - -c
+        - "import json,pathlib;p=pathlib.Path(r'${output_file}');p.parent.mkdir(parents=True,exist_ok=True);p.write_text(json.dumps({'exit_code':0,'final_message':'READY'}),encoding='utf-8')"
+      output_file: ${output_file}
+
+cases:
+  files:
+    - evals/cases/gates-lifecycle.yaml
+    - evals/cases/gates-note-plan.yaml
+    - evals/cases/gates-concurrency.yaml
+  defaults:
+    timeout_seconds: 180
+
+report:
+  formats: [json, html]

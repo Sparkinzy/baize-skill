@@ -1,0 +1,10 @@
+id: gates-lifecycle
+title: 生命周期门禁（start 保护/id 校验/beat/done 校验/done 后禁写）
+input:
+  prompt: Reply with READY.
+expect:
+  exit_code: 0
+judge:
+  type: script
+  script_path: evals/scripts/gates-lifecycle.ps1
+  timeout_seconds: 120

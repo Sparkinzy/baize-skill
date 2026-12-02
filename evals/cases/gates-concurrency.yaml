@@ -1,0 +1,10 @@
+id: gates-concurrency
+title: 并发安全（20 进程事件零丢失 / 20 并发 start 文件可解析）
+input:
+  prompt: Reply with READY.
+expect:
+  exit_code: 0
+judge:
+  type: script
+  script_path: evals/scripts/gates-concurrency.ps1
+  timeout_seconds: 150

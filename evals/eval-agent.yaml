@@ -1,0 +1,19 @@
+schema_version: v1alpha1
+
+# 白泽行为评测：真引擎（codex）装 baize 技能后，是否真的照协议落盘。
+# 跑一次消耗一次 codex 额度；Windows 原生若引擎 bootstrap 失败，按官方指南转 WSL2。
+environment:
+  type: none
+
+engine:
+  name: codex
+
+cases:
+  files:
+    - evals/cases/behavior-init-flow.yaml
+  defaults:
+    timeout_seconds: 420
+    max_turns: 16
+
+report:
+  formats: [json, html]

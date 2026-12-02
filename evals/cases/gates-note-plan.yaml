@@ -1,0 +1,10 @@
+id: gates-note-plan
+title: 笔记与单子门禁（note 三段/不刷心跳/施工单依据/换单 aborted/step 证据）
+input:
+  prompt: Reply with READY.
+expect:
+  exit_code: 0
+judge:
+  type: script
+  script_path: evals/scripts/gates-note-plan.ps1
+  timeout_seconds: 120

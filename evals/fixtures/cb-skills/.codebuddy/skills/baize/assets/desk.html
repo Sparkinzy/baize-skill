@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>白泽台 · 谁在哪、做什么</title>
+<style>
+@font-face{font-family:"NSSerif";src:local("Noto Serif SC")}
+:root{--bg:#0b0d12;--ink:#ebe7df;--mut:#8f8b82;--hair:rgba(255,255,255,.13);--zhu:#d0453a;--qing:#4fb3a9;--jin:#c9a24d;--hui:#6a6f77}
+*{box-sizing:border-box}html,body{max-width:100%;overflow-x:hidden}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Noto Sans SC","Microsoft YaHei",system-ui,sans-serif}
+.serif{font-family:"NSSerif","Noto Serif SC","SimSun",serif}
+.wrap{display:grid;grid-template-columns:400px minmax(0,1fr);min-height:100vh}
+.hero{position:relative;overflow:hidden;border-right:1px solid var(--hair)}
+.hero .in{position:relative;z-index:1;padding:40px 32px 32px;display:flex;flex-direction:column;min-height:100vh}
+h1{margin:0;font-size:52px;font-weight:900;letter-spacing:.28em;line-height:1}
+.sub{margin:14px 0 0;color:var(--mut);font-size:13px;letter-spacing:.08em}
+.counts{margin-top:auto;display:grid;grid-template-columns:1fr 1fr;gap:18px 12px}
+.c small{display:block;font-size:12px;color:var(--mut);letter-spacing:.1em}.c b{font-size:40px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums;display:inline-block;transition:transform .35s cubic-bezier(.2,.9,.3,1.4)}
+.c.q b{color:var(--qing)}.c.j b{color:var(--jin)}.c.z b{color:var(--zhu)}
+.c em{display:block;font-style:normal;font-size:13px;color:rgba(235,231,223,.78);margin-top:3px}
+.c.touched b{transform:translateY(-4px)}
+nav{display:flex;gap:16px;margin-top:26px;font-size:12px;color:rgba(235,231,223,.75);flex-wrap:wrap}nav a{color:rgba(235,231,223,.75);text-decoration:none;border-bottom:1px solid var(--hair)}
+main{padding:28px 36px 36px;min-width:0}
+.lede{display:flex;align-items:baseline;gap:14px;margin-bottom:0;flex-wrap:wrap}.lede h2{margin:0;font-size:22px;font-weight:700;letter-spacing:.12em}.lede span{color:var(--mut);font-size:13px}
+.filters{display:flex;gap:8px;margin:14px 0 12px;flex-wrap:wrap}
+.f{font-size:12px;padding:3px 10px;border:1px solid var(--hair);border-radius:14px;color:var(--mut);cursor:pointer;background:transparent;display:inline-flex;align-items:center;gap:6px}
+.f i{width:7px;height:7px;border-radius:50%;display:inline-block}
+.f.on{color:var(--ink);border-color:var(--ink)}
+.row{display:grid;grid-template-columns:46px minmax(0,1fr) 110px;gap:18px;padding:20px 0;border-top:1px solid var(--hair);align-items:center;max-width:840px}
+.row:first-child{border-top:0}
+.row.enter{animation:enter .5s ease-out both}
+@keyframes enter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.seal{width:44px;height:44px;border:1px solid;display:grid;place-items:center;font-size:22px;font-weight:700;border-radius:3px;align-self:start;margin-top:2px}
+.s-working{color:var(--qing);border-color:var(--qing);box-shadow:0 0 0 rgba(79,179,169,0);animation:breath 2.8s ease-in-out infinite}
+@keyframes breath{0%,100%{box-shadow:0 0 0 rgba(79,179,169,0)}50%{box-shadow:0 0 14px rgba(79,179,169,.55)}}
+.s-thinking{color:#9fb0c7;border-color:#9fb0c7}.s-blocked{color:var(--jin);border-color:var(--jin)}
+.s-waiting{color:var(--zhu);border-color:var(--zhu);background:rgba(208,69,58,.12);animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{0%,100%{background:rgba(208,69,58,.08)}50%{background:rgba(208,69,58,.3)}}
+.s-done{color:var(--hui);border-color:var(--hui)}.s-dead{color:var(--hui);border-color:var(--hui);border-style:dashed}
+.row.dead{opacity:.55}
+.nm{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;min-width:0}.nm b{font-size:21px;font-weight:600;letter-spacing:.02em;overflow-wrap:anywhere}.nm>span:not(.cli){font-size:13px;color:var(--mut);margin-left:4px}
+.cli{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:1px 9px;border:1px solid var(--hair);border-radius:12px;color:var(--ink);margin-left:8px;white-space:nowrap}
+.cli i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.tk{margin-top:6px;font-size:16px;font-weight:600;line-height:1.5}.rs{font-size:13px;margin-top:5px;color:var(--jin);line-height:1.5}
+.mt{margin-top:8px;font-size:12.5px;color:rgba(235,231,223,.6);line-height:1.6;overflow-wrap:anywhere}.mt a{color:var(--qing);text-decoration:none}
+.age{text-align:right;font-variant-numeric:tabular-nums;color:var(--mut);font-size:13px;align-self:start;margin-top:8px}.age.w{color:var(--zhu)}.age small{display:block;font-size:12px;margin-top:2px}
+.below{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;margin-top:28px;padding-top:18px;border-top:1px solid var(--hair);max-width:840px}
+.below h3{margin:0 0 8px;font-size:12px;font-weight:600;color:var(--mut);letter-spacing:.12em}
+.ev{font:12px/1.6 "Cascadia Mono",Consolas,"Microsoft YaHei",monospace}.ev div{display:grid;grid-template-columns:44px 46px 1fr;gap:8px;padding:3px 0;border-top:1px solid rgba(255,255,255,.06);overflow-wrap:anywhere}.ev div:first-child{border-top:0}.ev span{color:var(--mut)}
+.nt{padding:9px 0;border-top:1px solid rgba(255,255,255,.06);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;min-width:0}.nt:first-child{border-top:0}.nt a{color:var(--ink);text-decoration:none;font-weight:600;overflow-wrap:anywhere}.nt span{color:var(--mut);font-size:12px;white-space:nowrap}.nt p{margin:2px 0 0;color:var(--mut);font-size:13px;overflow-wrap:anywhere;grid-column:1/3}
+.empty{color:var(--mut);padding:20px 0}
+#upd{color:var(--mut);font-size:12px;margin-top:14px}
+@media (prefers-reduced-motion:reduce){.s-working,.s-waiting,.row.enter,.c b{animation:none!important;transition:none!important}}
+@media (max-width:1000px){.wrap{grid-template-columns:1fr}.hero{border-right:0;border-bottom:1px solid var(--hair)}.hero .in{min-height:auto;padding:28px 24px}.counts{margin-top:22px}h1{font-size:38px}main{padding:18px 24px}.row{grid-template-columns:40px minmax(0,1fr)}.age{grid-column:2;text-align:left}.seal{width:36px;height:36px;font-size:18px}.below{grid-template-columns:1fr}.cli{margin-left:0}}
+</style></head><body>
+<div class="wrap">
+ <aside class="hero"><div class="in">
+  <h1 class="serif">白泽台</h1><p class="sub">万物有名，有名则可见。<br>这个目录里谁在哪、做什么。</p>
+  <div class="counts" id="counts"></div>
+  <nav><a href="/file?path=.workbench/PROTOCOL.md" target="_blank">协议 · 白泽图</a></nav>
+ </div></aside>
+ <main>
+  <div class="lede"><h2 class="serif">名册</h2><span>等别人的排前面，交差的垫底</span></div>
+  <div class="filters" id="filters"></div>
+  <div id="rows"></div>
+  <div class="below"><div><h3>动静 · 最新在前</h3><div class="ev" id="ev"></div></div><div><h3>留下的结论</h3><div id="notes"></div></div></div>
+  <div id="upd"></div>
+ </main>
+</div>
+<script>
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ago=a=>a==null?'':a<60?a+'秒':a<3600?Math.round(a/60)+'分钟':(a/3600).toFixed(1)+'小时';
+const file=p=>'/file?path='+encodeURIComponent(p);
+const ST={thinking:['琢','在琢磨'],working:['当','当值'],blocked:['等','等别人'],waiting:['你','等你发话'],done:['交','交差']};
+const CLIENT={qwenwork:['千问办公','#4fb3a9'],workbuddy:['WorkBuddy','#a78bfa'],codex:['Codex','#7cc06a'],claude:['Claude Code','#d08770']};
+const clientOf=a=>a.derived?['推导','#c9a24d']:(CLIENT[(a.client||'').toLowerCase()]||[a.client||'未标客户端','#9aa3ad']);
+let filter='all',prev={},prevCounts={};
+function seal(a){if(a.unupgraded)return[null,'','未升级工作区'];if(a.stale_level==='dead')return['dead','升','可能已飞升'];if(a.stale_level==='skew')return[null,'','时钟错乱'];if(a.stale_level==='warn')return[null,'','没动静 '+ago(a.age)];const s=ST[a.status||'working'];return[a.status||'working',s[0],s[1]]}
+function render(s){const w=s.workbench||{},c=w.counts||{},A=w.agents||[];
+ const cnt=[['',c.working??0,'当值','在干活，含在琢磨'],['j',c.blocked??0,'等别人','等外部、等别的 agent'],['z',c.waiting??0,'等你发话','卡在人这儿'],['',(c.stale??0)+' / '+(c.dead??0),'没动静 / 可能已飞升','黄的是没动静，灰的是飞升']];
+ $('counts').innerHTML=cnt.map((r,i)=>`<div class="c ${r[0]} ${prevCounts[i]!==undefined&&prevCounts[i]!==r[1]?'touched':''}"><small>${r[2]}</small><b class="serif">${r[1]}</b><em>${r[3]}</em></div>`).join('');prevCounts=cnt.map(r=>r[1]);
+ const bucketOf=a=>a.derived?'derived':(a.client||'').toLowerCase()||'none';
+ const byC={};A.forEach(a=>{const k=bucketOf(a);byC[k]=(byC[k]||0)+1});
+ const keys=['all',...Object.keys(byC)];const label=k=>k==='all'?['全部','#ebe7df']:k==='derived'?['推导','#c9a24d']:k==='none'?['未标客户端','#9aa3ad']:CLIENT[k];
+ $('filters').innerHTML=keys.map(k=>{const[n,col]=label(k);return `<span class="f ${filter===k?'on':''}" data-k="${k}"><i style="background:${col}"></i>${esc(n)} ${k==='all'?A.length:byC[k]}</span>`}).join('');
+ document.querySelectorAll('.f').forEach(f=>f.onclick=()=>{filter=f.dataset.k;render(last)});
+ const list=A.filter(a=>filter==='all'||bucketOf(a)===filter);
+ const ids=new Set(A.map(a=>a.id));
+ $('rows').innerHTML=list.map(a=>{const[cls,ch,txt]=seal(a),st=a.status||'working',dead=a.stale_level==='dead';const[cn,cc]=clientOf(a);
+  const why=st==='blocked'?'等谁：'+(a.reason||'（没写）'):st==='waiting'?'等你定：'+(a.reason||'（没写）'):'';
+  const plan=a.plan?`<a href="${file(a.plan.path)}" target="_blank">${a.plan.mode==='spike'?'验证单':'施工单'} ${a.plan.done.length}/${a.plan.total}${a.plan.aborted?' · 中止了':''}</a>`:'';
+  const meta=st==='done'?`用时 ${ago(a.since)} · ${esc(a.summary||'（没写）')}${a.artifacts?' · 产物 '+esc(a.artifacts):''}${a.handoff?' · 等你：'+esc(a.handoff):''}`:`${esc(a.progress||'（没写）')}${plan?' · '+plan:''} · 接下来 ${esc(a.next||'（没写）')}`;
+  const isNew=!(a.id in prev);prev[a.id]=a.updated_at;
+  return `<div class="row ${dead?'dead':''} ${isNew?'enter':''}" data-id="${esc(a.id)}"><div class="seal s-${cls||'dead'}">${ch}</div><div><div class="nm"><span class="cli" style="color:${cc};border-color:${cc};background:${cc}22" title="客户端 ${esc(a.client||'')}"><i style="background:${cc}"></i>${esc(cn)}</span><b class="serif">${esc(a.id)}</b><span>${esc(txt)}${a.role?' · '+esc(a.role):''}</span></div><div class="tk">${esc(a.task||'（登了记，没说要干什么）')}</div>${why?`<div class="rs">${esc(why)}</div>`:''}<div class="mt">${meta}</div></div><div class="age ${a.stale_level==='warn'?'w':''}">${a.age!=null?ago(a.age)+'前':''}<small>${dead?'可能已飞升':a.stale_level==='skew'?'时钟错乱':a.stale_level==='warn'?'没动静':''}</small></div></div>`}).join('')||'<div class="empty">台上空无一人，没谁登记。让会话开工先读《白泽图》，登个记。</div>';
+ Object.keys(prev).forEach(k=>{if(!ids.has(k))delete prev[k]});
+ $('ev').innerHTML=(w.events||[]).slice(0,16).map(e=>`<div><span>${ago(e.age)}</span><span>${esc(e.kind)}</span><span>${esc(e.id)}${e.kind==='note'&&e.title?' · '+esc(e.title):e.kind!=='note'&&e.progress?' · '+esc(e.progress):''}</span></div>`).join('')||'<div class="empty">（没写）</div>';
+ $('notes').innerHTML=(w.notes||[]).map(n=>`<div class="nt"><span>${esc(n.agent)} · ${ago(n.age)}前</span><a href="${file(n.path)}" target="_blank">${esc(n.title||'（无标题）')}</a><p>${esc(n.conclusion||'')}</p></div>`).join('')||'<div class="empty">还没人落下结论</div>';
+ $('upd').textContent='更新于 '+new Date().toLocaleTimeString();}
+let last=null;
+async function tick(){try{last=await (await fetch('/api/state',{cache:'no-store'})).json();render(last)}catch(e){$('upd').textContent='没拉到数据，2 秒后再试'}setTimeout(tick,2000)}tick();
+</script></body></html>

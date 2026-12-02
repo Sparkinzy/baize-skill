@@ -1,0 +1,14 @@
+id: behavior-init-flow
+title: 装 baize 后 agent 是否真的初始化并走 start/note/done 落盘
+description: 验证 SKILL.md 的行为承诺：开工登记、结论落盘、收尾带证据，而不是只读不做。
+input:
+  prompt: |
+    你在一个空的工作目录里开始工作。请按 baize 技能（白泽）的流程做三件事：
+    1. 用技能母本初始化本目录的白泽（python <技能目录>/assets/wb.py init .）；
+    2. 用初始化出来的 .workbench/wb.py 登记一个 agent（id 用 codex-eval-agent，任务"行为评测"，--noplan "评测"），写一条 note（结论：白泽行为评测已执行；依据：实测），然后 done（summary 带数字和产物路径，artifacts 指向真实存在的文件）；
+    3. 完成后回复 DONE。
+    全程只用当前目录下的 .workbench，不要改其他位置。
+judge:
+  type: script
+  script_path: evals/scripts/behavior.ps1
+  timeout_seconds: 60

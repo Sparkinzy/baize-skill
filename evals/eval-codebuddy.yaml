@@ -1,0 +1,36 @@
+schema_version: v1alpha1
+
+# 行为评测：codebuddy 真引擎，装 baize 后是否真初始化并落盘 start/note/done。
+# 技能已装 ~/.codebuddy/skills/baize（跨客户端分发）；custom 引擎不自动装技能，故 skills: []。
+environment:
+  type: none
+
+engine:
+  name: codebuddy
+  custom:
+    transport: local
+    response_format: text
+    timeout_seconds: 420
+    local:
+      command: codebuddy
+      args:
+        - -p
+        - ${prompt}
+        - --output-format
+        - text
+        - -y
+        - --sandbox
+        - container
+      cwd: ${workspace}
+
+skills: []
+
+cases:
+  files:
+    - evals/cases/behavior-codebuddy.yaml
+  defaults:
+    timeout_seconds: 420
+    max_turns: 16
+
+report:
+  formats: [json, html]
