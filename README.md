@@ -25,11 +25,14 @@
 ## 安装
 
 ```bash
-git clone git@github.com:Sparkinzy/baize-skill.git ~/.agents/skills/baize
-python ~/.agents/skills/baize/tools/sync_baize.py     # 给 .claude / .codex / .codebuddy 建 junction（指向母本，零副本）
+npx skills add https://github.com/Sparkinzy/baize-skill            # 仓库只有这一个 skill，直接装
+npx skills add https://github.com/Sparkinzy/baize-skill --skill baize -g -y   # 指定 skill、装到用户级（~/.agents/skills/baize 等）、免确认
+npx skills add https://github.com/Sparkinzy/baize-skill --list      # 只看有哪些 skill
 ```
 
-Windows 把 `~` 换成 `%USERPROFILE%`。母本目录是 git 仓库，`.gitattributes` 强制 LF——版本锚靠文件 sha256，不要改行尾。
+[skills CLI](https://github.com/vercel-labs/skills) 会自动探测本机装了哪些 agent，把 skill 装到各自的 `skills/` 目录（项目级 `./.agents/skills/baize`，`-g` 用户级 `~/.agents/skills/baize`），并写 `skills-lock.json` 锁定 commit。装入的是文件副本，不是 git 仓库。
+
+**维护者**（要改母本并 push）：`git clone git@github.com:Sparkinzy/baize-skill.git ~/.agents/skills/baize`，再 `python ~/.agents/skills/baize/tools/sync_baize.py` 给 `.claude` / `.codex` / `.codebuddy` 建 junction（指向母本，零副本）。同一台机器上别对 baize 再跑 `npx skills add -g`，会和这份 clone 撞目录。`.gitattributes` 强制 LF——版本锚靠文件 sha256，不要改行尾。
 
 ## 给项目初始化
 

@@ -30,7 +30,7 @@ version: 2.0.0
 
 **定源与修订**：母本 `assets/` 为**版本真源**，项目 `.workbench/` 为**生效真源**。agent 执行、验收、审计只以项目副本为准，并用 `wb.py version` / `source.json` 登记版本锚；母本不直接驱动工作区运行。母本 `assets/` 或本文件的修订纳入**同一评审流程**：施工单 → ≥2 份带实测对抗评审 → `VERIFY.md` → `accepted/` → 同步母本，禁止只改母本不留记录。
 
-**母本由 GitHub 管理**：仓库 `git@github.com:Sparkinzy/baize-skill.git`，`~/.agents/skills/baize/` 就是它的 clone（main 分支，`.gitattributes` 强制 LF 以保 sha8 版本锚）。同步母本后要 `git commit` + `git push`；换机器 `git clone` 到同一路径再跑 `python tools/sync_baize.py` 建客户端 junction（`--from-project` 只在项目树内用项目自带的 `tools/sync_baize.py`）。评审记录（`review/`、`plans/`）留在各项目 `.workbench/`，不随仓库分发。
+**母本由 GitHub 管理**：仓库 `git@github.com:Sparkinzy/baize-skill.git`。使用方 `npx skills add https://github.com/Sparkinzy/baize-skill`（装入文件副本，无 .git，`skills-lock.json` 锁 commit）；维护者把仓库 `git clone` 到 `~/.agents/skills/baize/`（main 分支，`.gitattributes` 强制 LF 以保 sha8 版本锚），同步母本后要 `git commit` + `git push`；换机器 clone 到同一路径再跑 `python tools/sync_baize.py` 建客户端 junction（`--from-project` 只在项目树内用项目自带的 `tools/sync_baize.py`）。评审记录（`review/`、`plans/`）留在各项目 `.workbench/`，不随仓库分发。
 
 ## 流程 A · 给项目初始化白泽
 
