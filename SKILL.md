@@ -1,28 +1,40 @@
 ---
 name: baize
-title: 白泽
-description: 白泽 · 跨客户端 agent 工作规范与实况台。当用户要求"初始化白泽/白泽图/白泽台/工作区 agent 规范/心跳落盘"，或在含 .workbench/ 的目录开工、需要登记进度/结论/卡点、或要查看本目录各 agent 实况时使用。适用千问办公/QwenWork、WorkBuddy、Codex、Claude Code 等任何客户端。
-version: 2.0.0
+name_en: Baize
+name_zh: 白泽
+description: Baize is a cross-client workspace agent protocol with a live status desk. Use when the user asks to initialize Baize / the Baize desk / workspace agent rules / heartbeat logging, when starting work in a directory that contains .workbench/, to register progress, conclusions or blockers, to audit whether agents complied, or to view every agent's live status in this workspace. Works with any client (QwenWork, WorkBuddy, Codex, Claude Code, DeepSeek Harness/dsh).
+description_en: Baize is a cross-client workspace agent protocol with a live status desk. Use when the user asks to initialize Baize / the Baize desk / workspace agent rules / heartbeat logging, when starting work in a directory that contains .workbench/, to register progress, conclusions or blockers, to audit whether agents complied, or to view every agent's live status in this workspace. Works with any client (QwenWork, WorkBuddy, Codex, Claude Code, DeepSeek Harness/dsh).
+description_zh: 白泽 · 跨客户端 agent 工作规范与实况台。当用户要求"初始化白泽/白泽图/白泽台/工作区 agent 规范/心跳落盘/审计 agent 是否遵守协议"，或在含 .workbench/ 的目录开工、需要登记进度/结论/卡点、或要查看本目录各 agent 实况时使用。适用千问办公/QwenWork、WorkBuddy、Codex、Claude Code、DeepSeek Harness (dsh) 等任何客户端。
+argument-hint: Name the project directory to initialize, or say what you want (open the desk / audit compliance / register work)
+argument-hint-en: Name the project directory to initialize, or say what you want (open the desk / audit compliance / register work)
+argument-hint-zh: 给出要初始化的项目目录，或说明要做什么（打开白泽台 / 审计合规 / 登记开工）
+user-invocable: true
+metadata:
+  title: 白泽
+  version: 2.1.0
 ---
 
 # 白泽（Baize）
 
-> 母本工具版本：wb.py v2.1（2026-12-02，300 行；门禁电池 29 断言 + codebuddy 真引擎行为评测实测通过）。第一性原理：只留心跳+单子+证据+并发安全+防冒名；无实测证据的防御机制（selfcheck/--from-file/history 记账）已移除。
+> 母本工具版本：wb.py v2.1 + PROTOCOL v2.9（2026-12-02；门禁电池 29 断言 + codebuddy 真引擎行为评测实测通过）。第一性原理：只留心跳+单子+证据+并发安全+防冒名；无实测证据的防御机制（selfcheck/--from-file/history 记账）已移除。
 
 万物有名，有名则可见。让同一工作区里所有客户端的 agent 把"我是谁、在做什么、做到哪、下一步、卡在什么、结论"写进本地结构化文件，人只看台子，不翻对话。
 
 ## 结构（母本 / 实例分离）
 
 ```
-~/.agents/skills/baize/          ← 本 skill：母本，只读分发
-├── SKILL.md
-└── assets/                      ← 镜像 .workbench 工具层
-    ├── wb.py  PROTOCOL.md  desk.py  desk.html
-    └── plans/模板-验证单.md  模板-施工单.md
+~/.agents/skills/baize/          ← 本 skill：母本（npx skills add 装入的副本，或维护者的 git clone）
+├── SKILL.md  .skill-metadata.yaml  README.md
+├── assets/                      ← 镜像 .workbench 工具层
+│   ├── wb.py  PROTOCOL.md  desk.py  desk.html  watchdog.py
+│   └── plans/模板-验证单.md  模板-施工单.md
+├── tools/sync_baize.py          ← 给 .claude/.codex/.codebuddy 建 junction（维护者用）
+└── evals/                       ← skill-up 回归（可选）
 
 <项目>/.workbench/               ← 实例：init 生成，数据在这
-├── wb.py PROTOCOL.md desk.py desk.html plans/（工具副本+模板）
+├── wb.py PROTOCOL.md desk.py desk.html watchdog.py plans/（工具副本+模板）
 ├── PROJECT.md                   ← 项目绑定（可选，手写，不随 init 分发）
+├── hooks/                       ← 客户端 hook 绑定（可选，见 PROJECT.md）
 ├── agents/ events.jsonl notes/ plans/ review/（运行数据）
 ```
 

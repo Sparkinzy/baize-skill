@@ -1,0 +1,105 @@
+examples:
+  - id: init-project
+    title:
+      zh: 初始化白泽
+      en: Initialize Baize
+    description:
+      zh: 给一个项目装上白泽（.workbench 工具层 + AGENTS.md 段落），并验证通路
+      en: Set up Baize in a project (.workbench tooling + AGENTS.md section) and verify the round-trip
+    prompt:
+      zh: |-
+        请给这个项目初始化白泽：
+
+        项目目录：{{项目目录}}
+
+        完成后用 wb.py list 验证 rc=0，并告诉我台子地址（看 .workbench/desk.port）。
+      en: |-
+        Please initialize Baize in this project:
+
+        Project directory: {{project directory}}
+
+        Verify with `wb.py list` (rc=0) afterwards and tell me the desk URL (see .workbench/desk.port).
+  - id: open-desk
+    title:
+      zh: 打开白泽台 / 看实况
+      en: Open the desk / show live status
+    description:
+      zh: 启动或探活本工作区的台子，汇总全员卡：谁在干、谁卡住、谁等我发话、谁失联
+      en: "Start or health-check this workspace's desk and summarize every agent card - working, blocked, waiting on me, or stale"
+    prompt:
+      zh: |-
+        看一下本工作区的白泽实况：
+
+        项目目录：{{项目目录，默认当前目录}}
+
+        先 desk.py --status，没在跑就拉起；然后把名册按 在干/卡住/等你/失联 分组给我。
+      en: |-
+        Show me the Baize live status of this workspace:
+
+        Project directory: {{project directory, default cwd}}
+
+        Run `desk.py --status` first, start it if down, then group the roster into working / blocked / waiting on me / stale.
+  - id: register-work
+    title:
+      zh: 登记开工与心跳
+      en: Register work and heartbeats
+    description:
+      zh: 在已有 .workbench 的目录开工：start 拿 token，按步骤 update/note/step，收尾 done
+      en: "Start work in a directory that already has .workbench - start for a token, then update/note/step per step, done at the end"
+    prompt:
+      zh: |-
+        我要在这个工作区开工，请按白泽图帮我登记并维持心跳：
+
+        工作区：{{工作区目录}}
+        任务：{{一句话：动词+对象+验收}}
+        类型：{{改代码/验证想法 → 施工单或验证单；研究/评审/运维 → noplan}}
+
+        开工先 wb.py start 记下 token，之后每完成一个可验证步骤就 update，形成结论就 note，收尾 done。
+      en: |-
+        I'm starting work in this workspace; register me under the Baize protocol and keep heartbeats:
+
+        Workspace: {{workspace directory}}
+        Task: {{one line: verb + object + acceptance}}
+        Type: {{code change / idea to verify → plan; research / review / ops → noplan}}
+
+        Start with `wb.py start` and keep the token, `update` after each verifiable step, `note` when a conclusion forms, `done` at the end.
+  - id: install-watchdog
+    title:
+      zh: 装台子看门狗
+      en: Install the desk watchdog
+    description:
+      zh: 让台子登录自启并在挂掉后自动拉起（每个工作区一个）
+      en: Make the desk start at login and auto-restart if it dies (one watchdog per workspace)
+    prompt:
+      zh: |-
+        给这个工作区的白泽台装上看门狗并验证一次自动恢复：
+
+        项目目录：{{项目目录}}
+
+        先 watchdog.py --install，再用 desk.py --status 确认在跑，最后看 watchdog.log 确认探活正常。
+      en: |-
+        Install the Baize desk watchdog for this workspace and verify one auto-recovery:
+
+        Project directory: {{project directory}}
+
+        Run `watchdog.py --install`, confirm the desk with `desk.py --status`, then check `watchdog.log` for healthy probes.
+  - id: audit-compliance
+    title:
+      zh: 审计 agent 是否遵守协议
+      en: Audit agent compliance
+    description:
+      zh: 找出不守规矩的卡：刷心跳、裸 done、--force 滥用、绕过 wb.py 直写、证据复用、施工单没走完
+      en: "Find non-compliant cards - beat spam, bare done, --force abuse, writes that bypass wb.py, reused evidence, unfinished plans"
+    prompt:
+      zh: |-
+        审计本工作区里各 agent 是否遵守白泽图：
+
+        工作区：{{工作区目录，默认当前目录}}
+
+        按 force_count / touch_suspect / beats / updated_at 与 events.jsonl 的一致性 / 施工单 ✓ 与 step 事件的一致性逐项核对，列出可疑卡与证据。
+      en: |-
+        Audit whether agents in this workspace followed the Baize protocol:
+
+        Workspace: {{workspace directory, default cwd}}
+
+        Check force_count, touch_suspect, beats, consistency between agents/*.json updated_at and events.jsonl, and plan ✓ lines vs step events; list suspicious cards with evidence.
