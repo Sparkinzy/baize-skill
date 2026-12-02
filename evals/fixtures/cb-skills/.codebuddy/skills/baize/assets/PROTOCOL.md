@@ -160,9 +160,11 @@ $WB list                    # 全员
 
 **对抗评审规则**：评审必须带实测复现块（命令 + 实际输出 + rc），零实测的代码推演打回重做；核对人逐条抽核引用的代码行，结果写 `review/VERIFY.md`；通过的在 `accepted/`。
 
-## 9. 白泽台（只读；唯一写入是首启落 desk.port）
+## 9. 白泽台（只读；写入仅 desk.port / desk.pid / watchdog.pid / watchdog.log）
 
 **便携台**：`python .workbench/desk.py [--port N]`（只读、stdlib）。**端口按工作区（v2.7）**：`--port` > `.workbench/desk.port` > 工作区路径哈希落 8788–8887 并写回 `desk.port`；被占（回环有人应答或已绑）直接报错退出、绝不叠绑；换工作区先看它的 desk.port，不默认 8788。**工作区定位**：`--workspace` > 环境变量 `BZ_WORKSPACE` > 从 cwd 向上搜 `.workbench` > 脚本所在兜底（v2.5，不再读死脚本所在项目）；旧 JSON（无 proto）卡面标"未升级工作区"，不冒充新字段。读 `.workbench/`：全员卡（状态、task、progress、施工单 K/N、next、卡在什么、多久没进展、多久没心跳、最近笔记）、目录分布、事件流、结论笔记。项目增强面板（业务雷达、机台探测等）写 PROJECT.md，与便携台并行不悖。**计数口径**："在干"只数未失联的 working；失联的进"失联"；waiting/handoff/孤儿进"等你"；由目录推导的未登记条目进"卡住"并标"无名"。徽章文字随失联状态改写，灰卡不算在干。**五格归属定稿**：blocked 被等者失联或自身 >30 min → 进"失联"（黄/灰随继承色）；其余 blocked → 进"卡住"；working 失联 → "失联"；done 带 handoff → "等你"。
+
+**守护（v2.9）**：`desk.py --status`（回环 GET /api/state，在跑 rc0 否则 rc1）/ `--stop`（只按 `.workbench/desk.pid` 杀，pid 不是 python 进程不杀；端口仍有台子应答但没 pid → rc1 提示不杀）/ `--restart`。`watchdog.py`：每 30s 探活，没应答每 5s 复查，连续 3 次没应答 → `desk.py --restart`（最长约 45s 恢复）；单实例（`watchdog.pid` + 命令行含 watchdog.py）；日志 `watchdog.log`。`watchdog.py --install` 登录自启——计划任务 ONLOGON 要管理员，被拒自动退回启动文件夹快捷方式（仅当前用户）；`--uninstall` 两边都清。**每个工作区一个看门狗**，各管自己的 desk.port；脚本所在工作区与解析出的工作区不一致直接拒（防 A 评审踩过的"管错工作区"）。
 
 **度量只留七个**（hive_monitor `/api/audit`；便携 desk.py 不带度量，只读卡面）。**窗口=当前名册全量**（agents/*.json 全部含 done）+ 笔记块全量，无滚动窗（名册规模小；要滚动另开单）。公式以 `build_audit` 实现为准：
 
@@ -193,6 +195,7 @@ $WB list                    # 全员
 | §1 母本为版本真源、工作区为生效真源、母本修订纳入同一评审流程（v2.6） | **已落地** PROTOCOL + 母本 SKILL.md（条款双命中、四工具文件哈希一致；见 `plans/2026-12-02-v26.md`） |
 | §9 便携台端口按工作区 + 占用即拒启（v2.7） | **已落地** desk.py（2 份带实测评审 `review/accepted/2026-12-02-desk-port-rA/rB.md`，核对 `review/VERIFY-2026-12-02-desk-port.md`；母本已同步）。已知限制：backlog 打满/非回环地址/后到者劫持探不到，靠 desk.port 避开；`wb.py` init 片段与打印已改无参 `desk.py`（v2.8，见下行） |
 | `wb.py` init 片段与打印去硬编码端口，改无参 `desk.py`；母本纳入 GitHub 管理（v2.8） | **已落地** wb.py `cmd_init` 两处字符串 + 母本 SKILL.md 结构节（2 份带实测评审 `review/accepted/2026-12-02-init-port-rA/rB.md`，核对 `review/VERIFY-2026-12-02-init-port.md`；母本 = `git@github.com:Sparkinzy/baize-skill.git` main 分支 clone） |
+| §9 台子守护：desk --status/--stop/--restart + watchdog.py 登录自启（v2.9） | **已落地** desk.py + watchdog.py（2 份带实测评审 `review/accepted/2026-12-02-watchdog-rA/rB.md`，核对 `review/VERIFY-2026-12-02-watchdog.md`；init 随工具分发 watchdog.py）。已知限制：非管理员只能走启动文件夹快捷方式；WSL 劫持回环后 watchdog 会反复 restart 失败，靠 desk.port 避开 |
 | §8 新增 DeepSeek Harness (dsh) 行（v2.7 补） | **文档行**（用户指令 2026-12-02，无行为变更，未走评审）：dsh 经 `dsh-agent-instructions` 自动读工作区 AGENTS.md（app.asar 内 README 实证），hook 经 `hooks-claude-code` 桥接 |
 | 用户第一性原理指令（2026-12-01）移除：selfcheck、--from-file、history/round 记账、thinking 兼容、load/replace 长重试 | 已移除；门禁全留。原 S9 的 selfcheck/from-file 部分作废，wb.cmd 仍可选 |
 | 被评审证错、不再采用的修法 | O_EXCL 锁文件（崩溃后静默丢事件）、共用 `.json.tmp`、mtime 校验 evidence（touch 绕过）、全小写 id 正则（拒 7/12 真实 id）、`list --client` 作主找回路径 |

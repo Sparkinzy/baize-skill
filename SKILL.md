@@ -69,9 +69,11 @@ $WB done --id … --token <token> --summary "<数字+对象+路径>" --artifacts
 
 ```bash
 python <项目>/.workbench/desk.py      # 端口见 <项目>/.workbench/desk.port；被占直接报错，不叠绑
+python <项目>/.workbench/desk.py --status | --stop | --restart   # 探活 rc 0/1 | 按 desk.pid 停 | 停旧再起
+python <项目>/.workbench/watchdog.py --install   # 登录自启常驻看门狗：30s 探活、连续 3 次没应答自动 restart（每工作区一个，最长约 45s 恢复）
 ```
 
-只读：全员卡（状态/task/progress/施工单 K/N/next/卡点/多久没动）、事件流、结论笔记。唯一写入是首次启动落 `desk.port`。
+只读：全员卡（状态/task/progress/施工单 K/N/next/卡点/多久没动）、事件流、结论笔记。写入仅 `desk.port`（缺省时补）、`desk.pid`、`watchdog.pid`、`watchdog.log`。**台子掉了先 `desk.py --status`；装了 watchdog 会自动拉起，想确认就看 `watchdog.log`。**
 
 ## 陷阱
 

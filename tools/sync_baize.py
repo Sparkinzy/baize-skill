@@ -7,9 +7,11 @@ FIXTURE = MASTER / "evals" / "fixtures" / "cb-skills" / ".codebuddy" / "skills" 
 sha8 = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()[:8]
 if "--from-project" in sys.argv:
     proj = pathlib.Path(__file__).resolve().parent.parent / ".workbench"
-    for name in ("wb.py", "PROTOCOL.md", "desk.py", "desk.html"):
-        print(f"project {name} {sha8(proj / name)} -> master {sha8(MASTER / 'assets' / name)}")
-        shutil.copy(proj / name, MASTER / "assets" / name)
+    for name in ("wb.py", "PROTOCOL.md", "desk.py", "desk.html", "watchdog.py"):
+        dst = MASTER / "assets" / name
+        old = sha8(dst) if dst.exists() else "--------"
+        shutil.copy(proj / name, dst)
+        print(f"project {name} {sha8(proj / name)} -> master {old}")
     print("project -> master synced")
 for c in CLIENTS:
     if c.is_symlink() or c.is_junction():

@@ -132,7 +132,7 @@ def cmd_init(a):
     tgt = Path(a.target).resolve(); wbdir = tgt / ".workbench"
     if (wbdir / "wb.py").exists() and not a.force: die(f"已初始化：{wbdir}（覆盖加 --force）")
     for sd in ("agents", "notes", "plans"): (wbdir / sd).mkdir(parents=True, exist_ok=True)
-    for name in ("wb.py", "PROTOCOL.md", "desk.py", "desk.html"):
+    for name in ("wb.py", "PROTOCOL.md", "desk.py", "desk.html", "watchdog.py"):
         if (ROOT / name).exists(): (wbdir / name).write_bytes((ROOT / name).read_bytes())
     for tpl in (ROOT / "plans").glob("模板-*.md"): (wbdir / "plans" / tpl.name).write_bytes(tpl.read_bytes())
     snippet = ("## 白泽 · 工作区 Agent 协议（所有客户端必须遵守）\n\n"

@@ -9,8 +9,11 @@ assets/events.jsonl
 assets/source.json
 assets/*.lock
 
-# 直接运行 assets/desk.py 会落 desk.port
+# 直接运行 assets/desk.py 会落 desk.port / desk.pid；assets/watchdog.py 会落 watchdog.pid / watchdog.log
 assets/desk.port
+assets/desk.pid
+assets/watchdog.pid
+assets/watchdog.log*
 assets/.workbench/
 
 # assets/plans 只分发模板（wb.py init 只拷 模板-*.md）

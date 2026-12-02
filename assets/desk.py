@@ -1,11 +1,13 @@
-"""白泽台 · 便携只读工作台（stdlib，无依赖）。只读 .workbench/，唯一写入是首次启动落 desk.port。
-用法：python .workbench/desk.py [--port N]  →  端口按工作区：--port > .workbench/desk.port > 路径哈希（8788–8887）
-端口被别的进程占着直接报错退出，绝不叠绑。通用件：不绑定任何项目。项目增强见 PROJECT.md 与项目自有面板。"""
-import argparse, hashlib, json, os, socket, sys, time
+"""白泽台 · 便携只读工作台（stdlib，无依赖）。只读 .workbench/，写入只有 desk.port（缺省时补）与 desk.pid（运行中）。
+用法：python .workbench/desk.py [--port N]            端口按工作区：--port > .workbench/desk.port > 路径哈希（8788–8887）
+      python .workbench/desk.py --status | --stop | --restart   探活(rc 0/1) | 按 desk.pid 停 | 停旧再起（v2.9）
+端口被别的进程占着直接报错退出，绝不叠绑。常驻守护见 watchdog.py。通用件：不绑定任何项目。项目增强见 PROJECT.md 与项目自有面板。"""
+import argparse, hashlib, json, os, signal, socket, subprocess, sys, time
 from datetime import datetime
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs, unquote
+from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parent.parent   # 兜底：脚本所在工作区
 WB = ROOT / ".workbench"
@@ -68,6 +70,36 @@ def port_busy(port):
         finally:
             s.close()
     return False
+
+
+def alive(port):
+    """台子在不在：回环 GET /api/state 有 200 应答（对方回非 HTTP 时 http.client 抛的不是 OSError，一律算没在跑）"""
+    try:
+        with urlopen(f"http://127.0.0.1:{port}/api/state", timeout=2) as r:
+            return r.status == 200
+    except Exception:
+        return False
+
+
+def pid_alive(pid):
+    """pid 还在且是个 python 进程（Windows 用 tasklist，避免 pid 复用误杀）"""
+    if os.name == "nt":
+        out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/FO", "CSV", "/NH"],
+                             capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
+        return f'"{pid}"' in out and "python" in out.lower()
+    try:
+        os.kill(pid, 0); return True
+    except OSError:
+        return False
+
+
+def port_of(wb):
+    """宽松读 desk.port（只给 --stop 报孤儿用）：没有/脏值返回 0，不退出"""
+    try:
+        raw = (wb / "desk.port").read_text(encoding="utf-8-sig").strip()
+        return int(raw) if raw.isdigit() and 1 <= int(raw) <= 65535 else 0
+    except (OSError, UnicodeDecodeError):
+        return 0
 
 
 def _age(s, now):
@@ -182,16 +214,57 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(prog="desk")
     ap.add_argument("--port", type=int, default=0, help="0 = 按工作区（desk.port，缺省路径哈希）")
     ap.add_argument("--workspace")
+    ap.add_argument("--status", action="store_true", help="只探活：在跑 rc0，否则 rc1")
+    ap.add_argument("--stop", action="store_true", help="按 desk.pid 停台子")
+    ap.add_argument("--restart", action="store_true", help="停旧的（没有不算错）再启动")
     a = ap.parse_args()
     ROOT = find_root(a.workspace); WB = ROOT / ".workbench"
+    pidf = WB / "desk.pid"
+
+    def stop():
+        """只按 desk.pid 杀；杀完看端口还有没有人应答（旧版起的台子没 pid 文件，不杀，但要说）"""
+        try:
+            pid = int(pidf.read_text(encoding="utf-8-sig").strip())
+        except (OSError, ValueError):
+            pid = 0
+        if pid and pid_alive(pid):
+            try:
+                os.kill(pid, signal.SIGTERM)
+            except OSError:
+                pass
+            for _ in range(30):
+                if not pid_alive(pid): break
+                time.sleep(0.1)
+            else:
+                print(f"pid {pid} 3 秒没退出，没杀掉", file=sys.stderr)
+        pidf.unlink(missing_ok=True)
+        port = a.port or port_of(WB)
+        if port and alive(port):
+            print(f"端口 {port} 还有台子在应答，但 {pidf} 不是它（旧版起的或别的工作区），不杀；要停它按端口找进程", file=sys.stderr)
+            return 1
+        return 0
+
+    if a.status:
+        port = pick_port(WB, a.port or None)
+        ok = alive(port)
+        pid = pidf.read_text(encoding="utf-8-sig").strip() if ok and pidf.exists() else "?"
+        print(f"{'在跑' if ok else '没在跑'} http://localhost:{port}" + (f" pid={pid}" if ok else ""))
+        sys.exit(0 if ok else 1)
+    if a.stop or a.restart:
+        rc = stop()
+        if a.stop: sys.exit(rc)
     port = pick_port(WB, a.port or None)
     if not 1 <= port <= 65535:
         sys.exit(f"端口 {port} 超出 1–65535")
     if port_busy(port):
-        sys.exit(f"端口 {port} 已被占用；换端口：desk.py --port <n>，或改 {WB / 'desk.port'}")
+        sys.exit(f"端口 {port} 已被占用（desk.pid 不存在或不是它，不杀）；换端口：desk.py --port <n>，或改 {WB / 'desk.port'}")
     try:
         desk = Desk(("0.0.0.0", port), H)
     except OSError as e:
         sys.exit(f"端口 {port} 已被占用（{e}）；换端口：desk.py --port <n>，或改 {WB / 'desk.port'}")
+    pidf.write_text(str(os.getpid()), encoding="utf-8")
     print(f"白泽台 http://localhost:{port}  （只读 {WB}）", flush=True)
-    desk.serve_forever()
+    try:
+        desk.serve_forever()
+    finally:
+        pidf.unlink(missing_ok=True)

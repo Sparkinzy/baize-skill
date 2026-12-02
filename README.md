@@ -62,7 +62,18 @@ $WB done   --id … --token <token> --summary "<数字+对象+路径>" --artifac
 python <项目>/.workbench/desk.py        # 无参：端口按工作区落 .workbench/desk.port（8788–8887），启动打印 URL
 ```
 
-只读，不写任何文件（唯一写入是首启落 `desk.port`）。端口被占直接报错退出，不叠绑。**每个工作区端口不同——换工作区先看它的 desk.port。**
+只读，写入只有 `desk.port`（缺省时补）与 `desk.pid`（运行中）。端口被占直接报错退出，不叠绑。**每个工作区端口不同——换工作区先看它的 desk.port。**
+
+## 守护：一键重启 + 常驻看门狗
+
+```bash
+python <项目>/.workbench/desk.py --status      # 在跑 rc 0 / 没在跑 rc 1
+python <项目>/.workbench/desk.py --restart     # 按 desk.pid 停旧的（没有不算错）再起
+python <项目>/.workbench/watchdog.py --install # 登录自启常驻看门狗：30s 探活，连续 3 次没应答自动 restart（最长约 45s 恢复）
+python <项目>/.workbench/watchdog.py --uninstall
+```
+
+每个工作区一个看门狗，各管自己的 `desk.port`；单实例（`watchdog.pid` + 命令行核对），日志 `watchdog.log`。`--install` 先建 Windows 计划任务（ONLOGON，要管理员），被拒自动退回启动文件夹快捷方式（仅当前用户，无需管理员）；本次不起进程，下次登录生效。排障：`python <项目>/.workbench/watchdog.py --once --interval 1 --fails 2` 只查一轮。脚本所在工作区与解析出的工作区不一致会直接拒绝——管别的工作区用那个工作区自己的 `watchdog.py`。
 
 ## 自动登记（可选）
 
