@@ -66,7 +66,22 @@ def main():
     if os.path.isfile(port_file):
         n = open(port_file, encoding="utf-8-sig").read().strip()
         if n.isdigit():
-            desk = f"台子：http://127.0.0.1:{n}"
+            url, note, running = f"http://127.0.0.1:{n}", "", True
+            try:  # WSL 工作区宿主机只认 WSL IP（localhost 不转发到 WSL），复用 desk.py 的判定
+                sys.path.insert(0, os.path.dirname(wb))  # .workbench 目录，desk.py 在那儿
+                import desk as _desk
+                running = _desk.alive(int(n))
+                if _desk.IS_WSL:
+                    ip = _desk.windows_reachable(int(n))
+                    if ip:
+                        url, note = f"http://{ip}:{n}", "（WSL：Windows 用这个）"
+                    elif not _desk.wsl_ip():
+                        note = "（取不到 WSL IP：在 WSL 里跑 ip -4 addr show eth0 查）"
+                    else:
+                        note = "（WSL 里绑的回环，宿主机打不开）"
+            except Exception:
+                pass
+            desk = f"台子：{url}{note}" if running else "台子没在跑（先起 desk.py，起完把网址报给用户）"
     emit(
         f"[白泽 SessionStart hook] 本会话已自动登记到白泽台：id={aid} token={token}（client={client}）。\n"
         f"在开始任何正文工作之前，第一步必须补全任务（不要再 start）：\n"

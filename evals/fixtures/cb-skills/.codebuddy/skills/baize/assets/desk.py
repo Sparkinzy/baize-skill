@@ -1,7 +1,8 @@
 """白泽台 · 便携只读工作台（stdlib，无依赖）。只读工作区（台面数据取自 .workbench/，/file 可读工作区内任意文件），写入只有 desk.port（缺省时补）与 desk.pid（运行中）。
 用法：python .workbench/desk.py [--port N] [--host H]   端口按工作区：--port > .workbench/desk.port > 路径哈希（8788–8887）
       python .workbench/desk.py --status | --stop | --restart   探活(rc 0/1) | 按 desk.pid 停 | 停旧再起（v2.9）
-      --host 默认 127.0.0.1（仅本机）；0.0.0.0 是显式对外开放（无鉴权），默认绝不对外。
+      --host 默认 127.0.0.1（仅本机）；0.0.0.0 是显式对外开放（无鉴权）。WSL 里默认 0.0.0.0，否则 Windows 连不上；
+      POSIX 上开 SO_REUSEADDR，TIME_WAIT 不会挡住 --restart。
 端口被别的进程占着直接报错退出，绝不叠绑。常驻守护见 watchdog.py。通用件：不绑定任何项目。项目增强见 PROJECT.md 与项目自有面板。"""
 import argparse, hashlib, json, os, signal, socket, subprocess, sys, time
 from datetime import datetime
@@ -15,6 +16,59 @@ WB = ROOT / ".workbench"
 HERE = Path(__file__).resolve().parent
 DEFAULT_HOST = "127.0.0.1"   # 只本机；对外要显式 --host 0.0.0.0
 LOOPBACK = ("127.0.0.1", "localhost")
+
+
+def is_wsl():
+    """WSL 里必须绑 0.0.0.0 宿主机才连得上（本机实测 localhost 转发不可靠，绑回环则 Windows 完全够不到）。
+    Docker 容器的 /proc/version 也带 microsoft，排除掉，免得把容器当 WSL 默认对外绑。"""
+    try:
+        if Path("/.dockerenv").exists():
+            return False
+        return "microsoft" in Path("/proc/version").read_text(encoding="utf-8", errors="replace").lower()
+    except OSError:
+        return False
+
+
+IS_WSL = is_wsl()
+
+
+def wsl_ip():
+    """WSL 虚拟网卡地址。先取 eth0（VPN 抢了默认路由时 UDP 法会拿到 tun 地址），再退回 UDP 法。
+    rocky9 最小安装没有 hostname 命令，别用。"""
+    try:
+        out = subprocess.run(["ip", "-4", "-o", "addr", "show", "eth0"], capture_output=True, text=True, timeout=2).stdout
+        parts = out.split()
+        if "inet" in parts:
+            return parts[parts.index("inet") + 1].split("/")[0]
+    except (OSError, subprocess.SubprocessError):
+        pass
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            s.connect(("8.8.8.8", 80))
+            return s.getsockname()[0]
+        finally:
+            s.close()
+    except OSError:
+        return ""
+
+
+def windows_reachable(port):
+    """台子若只绑回环，WSL IP:port 还能绑得上；绑了 0.0.0.0 则 EADDRINUSE。比连自己更确定（无超时/backlog 竞态）"""
+    ip = wsl_ip()
+    if not ip:
+        return ""
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        if os.name != "nt":
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            s.bind((ip, port))
+        except OSError:
+            return ip      # 绑不上 = 有人绑在 0.0.0.0，宿主机可达
+        return ""          # 绑得上 = 只绑了回环
+    finally:
+        s.close()
 
 
 def find_root(explicit=None):
@@ -50,7 +104,9 @@ def pick_port(wb, explicit):
 
 
 class Desk(ThreadingHTTPServer):
-    allow_reuse_address = False  # 同地址不叠绑
+    # POSIX 上 TIME_WAIT 会挡住重启（Windows 浏览器一访问，60s 内 --restart 必失败）；SO_REUSEADDR 只放行
+    # TIME_WAIT，不允许多个 LISTEN 叠绑。Windows 保持 False：SO_REUSEADDR 在那边等于允许地址劫持。
+    allow_reuse_address = os.name != "nt"
 
 
 def port_busy(port):
@@ -67,6 +123,8 @@ def port_busy(port):
         except OSError:
             continue  # 该地址族不可用
         try:
+            if os.name != "nt":
+                s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)  # 只放行 TIME_WAIT，挡住真 LISTEN
             s.bind((host, port))
         except OSError:
             return True
@@ -221,7 +279,7 @@ class H(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(prog="desk")
     ap.add_argument("--port", type=int, default=0, help="0 = 按工作区（desk.port，缺省路径哈希）")
-    ap.add_argument("--host", default=DEFAULT_HOST, help=f"监听地址，默认 {DEFAULT_HOST}（仅本机）；0.0.0.0 = 对局域网开放，无鉴权，慎用")
+    ap.add_argument("--host", default=None, help=f"监听地址，默认 {DEFAULT_HOST}（仅本机）；0.0.0.0 = 对外，无鉴权，慎用；WSL 里默认 0.0.0.0（否则宿主机打不开）")
     ap.add_argument("--workspace")
     ap.add_argument("--status", action="store_true", help="只探活：在跑 rc0，否则 rc1")
     ap.add_argument("--stop", action="store_true", help="按 desk.pid 停台子")
@@ -229,7 +287,8 @@ if __name__ == "__main__":
     a = ap.parse_args()
     ROOT = find_root(a.workspace); WB = ROOT / ".workbench"
     pidf = WB / "desk.pid"
-    if a.host not in LOOPBACK + ("0.0.0.0",):
+    host = a.host or ("0.0.0.0" if IS_WSL else DEFAULT_HOST)
+    if host not in LOOPBACK + ("0.0.0.0",):
         print("--host 只认 127.0.0.1（或 localhost，默认仅本机）与 0.0.0.0（对外）：指定具体网卡时 --status/watchdog 探不到台子，会被静默降级", file=sys.stderr)
         sys.exit(2)
 
@@ -260,7 +319,17 @@ if __name__ == "__main__":
         port = pick_port(WB, a.port or None)
         ok = alive(port)
         pid = pidf.read_text(encoding="utf-8-sig").strip() if ok and pidf.exists() else "?"
-        print(f"在跑 http://127.0.0.1:{port} pid={pid}" if ok else f"没在跑（端口 {port} 未监听）")
+        if IS_WSL:
+            ip = windows_reachable(port)
+            if not wsl_ip():
+                url, note = f"http://127.0.0.1:{port}", "（取不到 WSL IP：在 WSL 里跑 ip -4 addr show eth0 查）"
+            elif ip:
+                url, note = f"http://{ip}:{port}", "（WSL：Windows 用这个网址）"
+            else:
+                url, note = f"http://127.0.0.1:{port}", "（WSL 里绑的回环，宿主机打不开）"
+        else:
+            url, note = f"http://127.0.0.1:{port}", ""
+        print((f"在跑 {url} pid={pid}{note}") if ok else f"没在跑（端口 {port} 未监听）")
         sys.exit(0 if ok else 1)
     if a.stop or a.restart:
         rc = stop()
@@ -271,14 +340,24 @@ if __name__ == "__main__":
     if port_busy(port):
         sys.exit(f"端口 {port} 已被占用（desk.pid 不存在或不是它，不杀）；换端口：desk.py --port <n>，或改 {WB / 'desk.port'}")
     try:
-        desk = Desk((a.host, port), H)
+        desk = Desk((host, port), H)
     except OSError as e:
         sys.exit(f"端口 {port} 已被占用（{e}）；换端口：desk.py --port <n>，或改 {WB / 'desk.port'}")
     pidf.write_text(str(os.getpid()), encoding="utf-8")
     bind = desk.server_address[0]
-    print(f"白泽台 http://127.0.0.1:{port}  （只读 {ROOT}；监听 {bind}）", flush=True)
-    if a.host not in LOOPBACK:
-        print(f"注意：监听 {bind} —— 同网段任何人不带密码就能只读本工作区；用完改回默认（127.0.0.1）", flush=True)
+    if IS_WSL and bind == "0.0.0.0":
+        ip = wsl_ip()
+        print(f"白泽台（WSL）http://{ip or '<WSL-IP>'}:{port}  ← Windows 浏览器用这个（只读 {ROOT}）", flush=True)
+        print(f"            http://127.0.0.1:{port}  ← 只在 WSL 里用", flush=True)
+        print(f"注意：无鉴权，能读 {ROOT} 下任意文件；Windows 的 localhost 不会自动转发到 WSL（本机实测），必须用上面的 WSL IP；默认局域网访问不到（除非你给该端口配了 portproxy 或开了镜像网络）", flush=True)
+        if not ip:
+            print("取不到 WSL IP：在 WSL 里跑 ip -4 addr show eth0 查地址", flush=True)
+    else:
+        print(f"白泽台 http://127.0.0.1:{port}  （只读 {ROOT}；监听 {bind}）", flush=True)
+        if host not in LOOPBACK:
+            print(f"注意：监听 {bind} —— 同网段任何人不带密码就能只读本工作区；用完改回默认（127.0.0.1）", flush=True)
+        elif IS_WSL:
+            print("注意：WSL 里绑回环，Windows 宿主机访问不到；要让宿主机看请用 --host 0.0.0.0", flush=True)
     try:
         desk.serve_forever()
     finally:

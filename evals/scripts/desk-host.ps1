@@ -50,7 +50,8 @@ function Check($name, $cond, $detail) {
 }
 $proc = Start-Process -FilePath (Get-Command pythonw).Source -ArgumentList @($deskPy, '--workspace', $tmp, '--port', $port) -PassThru -WindowStyle Hidden
 $up = Wait-Desk
-$bind = Get-Bind
+$bind = @()
+for ($i = 0; $i -lt 10; $i++) { $bind = Get-Bind; if ($bind.Count -gt 0) { break }; Start-Sleep -Milliseconds 200 }
 Check 'default bind 127.0.0.1' ($up -and ($bind -contains '127.0.0.1') -and ($bind -notcontains '0.0.0.0')) ("bind=" + ($bind -join ','))
 Check 'traversal outside root 404' ((Get-Status "..\leak-$nonce.md") -eq 404)
 Check 'sibling-prefix 404' ((Get-Status "..\$(Split-Path $tmp -Leaf)-x\leak.md") -eq 404)
