@@ -10,6 +10,7 @@
 .hero .in{position:relative;z-index:1;padding:40px 32px 32px;display:flex;flex-direction:column;min-height:100vh}
 h1{margin:0;font-size:52px;font-weight:900;letter-spacing:.28em;line-height:1}
 .sub{margin:14px 0 0;color:var(--mut);font-size:13px;letter-spacing:.08em}
+.ws{margin:12px 0 0;font-size:16px;letter-spacing:.06em;overflow-wrap:anywhere}.ws b{font-weight:600}.ws span{display:block;font-size:12px;color:var(--mut);letter-spacing:0;margin-top:2px}
 .counts{margin-top:auto;display:grid;grid-template-columns:1fr 1fr;gap:18px 12px}
 .c small{display:block;font-size:12px;color:var(--mut);letter-spacing:.1em}.c b{font-size:40px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums;display:inline-block;transition:transform .35s cubic-bezier(.2,.9,.3,1.4)}
 .c.q b{color:var(--qing)}.c.j b{color:var(--jin)}.c.z b{color:var(--zhu)}
@@ -51,7 +52,7 @@ main{padding:28px 36px 36px;min-width:0}
 </style></head><body>
 <div class="wrap">
  <aside class="hero"><div class="in">
-  <h1 class="serif">白泽台</h1><p class="sub">万物有名，有名则可见。<br>这个目录里谁在哪、做什么。</p>
+  <h1 class="serif">白泽台</h1><p class="ws"><b class="serif" id="wsname">…</b><span id="wspath"></span></p><p class="sub">万物有名，有名则可见。<br>这个目录里谁在哪、做什么。</p>
   <div class="counts" id="counts"></div>
   <nav><a href="/file?path=.workbench/PROTOCOL.md" target="_blank">协议 · 白泽图</a></nav>
  </div></aside>
@@ -73,6 +74,8 @@ const clientOf=a=>a.derived?['推导','#c9a24d']:(CLIENT[(a.client||'').toLowerC
 let filter='all',prev={},prevCounts={};
 function seal(a){if(a.unupgraded)return[null,'','未升级工作区'];if(a.stale_level==='dead')return['dead','升','可能已飞升'];if(a.stale_level==='skew')return[null,'','时钟错乱'];if(a.stale_level==='warn')return[null,'','没动静 '+ago(a.age)];const s=ST[a.status||'working'];return[a.status||'working',s[0],s[1]]}
 function render(s){const w=s.workbench||{},c=w.counts||{},A=w.agents||[];
+ const ws=w.workspace||{},wn=ws.name||'';
+ $('wsname').textContent=wn||'（旧版台子没报工作区名）';$('wspath').textContent=ws.path||'';document.title='白泽台'+(wn?' · '+wn:'');
  const cnt=[['',c.working??0,'当值','在干活，含在琢磨'],['j',c.blocked??0,'等别人','等外部、等别的 agent'],['z',c.waiting??0,'等你发话','卡在人这儿'],['',(c.stale??0)+' / '+(c.dead??0),'没动静 / 可能已飞升','黄的是没动静，灰的是飞升']];
  $('counts').innerHTML=cnt.map((r,i)=>`<div class="c ${r[0]} ${prevCounts[i]!==undefined&&prevCounts[i]!==r[1]?'touched':''}"><small>${r[2]}</small><b class="serif">${r[1]}</b><em>${r[3]}</em></div>`).join('');prevCounts=cnt.map(r=>r[1]);
  const bucketOf=a=>a.derived?'derived':(a.client||'').toLowerCase()||'none';

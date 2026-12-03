@@ -176,6 +176,7 @@ def build(now):
                           "title": next((ln[3:].strip() for ln in txt.splitlines() if ln.startswith("## ")), ""),
                           "conclusion": first[5:].strip()[:140]})
     return {"agents": agents, "bycwd": bycwd, "events": events[:40], "notes": notes,
+            "workspace": {"name": ROOT.name or str(ROOT), "path": ROOT.as_posix()},
             "protocol": (WB / "PROTOCOL.md").exists(),
             "counts": {"working": sum(1 for a in agents if a.get("status") in ("working", "thinking") and not a.get("stale_level") and not (a.get("handoff") or a.get("orphan"))),
                        "blocked": sum(1 for a in agents if a.get("status") == "blocked" and not (a.get("handoff") or a.get("orphan"))),
