@@ -54,7 +54,7 @@ examples:
         任务：{{一句话：动词+对象+验收}}
         类型：{{改代码/验证想法 → 施工单或验证单；研究/评审/运维 → noplan}}
 
-        开工先 wb.py start 记下 token，之后每完成一个可验证步骤就 update，形成结论就 note，收尾 done。
+        开工先对齐需求：分析 → 有疑问一次列完问我 → 人话总结等我确认 → 写需求单（plans/模板-需求单.md，确认原话抄进 ## 用户确认），改代码的施工单要写 - 需求单：<路径>。然后 wb.py start 记下 token，之后每完成一个可验证步骤就 update，形成结论就 note，收尾 done。
       en: |-
         I'm starting work in this workspace; register me under the Baize protocol and keep heartbeats:
 

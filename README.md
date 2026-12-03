@@ -2,8 +2,8 @@
 
 > 万物有名，有名则可见。让同一工作区里所有客户端（千问办公 / WorkBuddy / Codex / Claude Code / DeepSeek Harness / 其他）的 agent 把"我是谁、在做什么、做到哪、下一步、卡在什么、结论"写进本地结构化文件，人只看台子，不翻对话。
 
-- wb.py **v2.2**（门禁电池 29 断言 + 真引擎行为评测通过；audit / Stop 守卫 20 项实测）
-- 白泽图 PROTOCOL **v3.1**
+- wb.py **v2.2**（门禁电池 35 断言 + 真引擎行为评测通过；audit / Stop 守卫 20 项实测）
+- 白泽图 PROTOCOL **v3.2**
 - 纯 stdlib，零依赖
 
 ## 是什么
@@ -112,7 +112,7 @@ python <项目>/.workbench/wb.py audit --fix  # 只修一项：去掉卡 JSON �
 
 ## 修订流程
 
-开发仓库 `skills/baize/assets/` 为版本真源，项目 `.workbench/` 为生效真源。改仓库与改工作区协议走同一流程：施工单 → ≥2 份带实测对抗评审 → `VERIFY.md` → `accepted/` → `python tools/sync_baize.py --from-project`（在开发仓库运行，默认取兄弟目录 `video-work/.workbench`）→ `git commit && git push` → 使用方 `npx skills update baize`。
+开发仓库 `skills/baize/assets/` 为版本真源，项目 `.workbench/` 为生效真源。改仓库与改工作区协议走同一流程：需求单（分析 → 提问 → 用户确认）→ 施工单 → ≥2 份带实测对抗评审 → `VERIFY.md` → `accepted/` → `python tools/sync_baize.py --from-project`（在开发仓库运行，默认取兄弟目录 `video-work/.workbench`）→ `git commit && git push` → 使用方 `npx skills update baize`。
 
 ## 回归评测（可选，需本机装有 skill-up）
 

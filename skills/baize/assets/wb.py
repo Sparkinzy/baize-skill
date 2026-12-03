@@ -91,7 +91,36 @@ def parse_plan(path):
     steps = [(int(m.group(1)), txt[m.start(): heads[i + 1].start() if i + 1 < len(heads) else len(txt)]) for i, m in enumerate(heads)]
     need = ("判据", "验收") if mode == "spike" else ("验收",)
     return mode, steps, [n for n, b in steps if not any(k in b for k in need)]
-def register_plan(d, path):
+def brief_missing(txt, root):
+    """施工单必须挂一份用户已确认的需求单（PROTOCOL §5）。返回空串=合规，否则返回原因"""
+    m = re.findall(r"^-[ \t]*需求单[：:][ \t]*(\S.*)$", txt, re.M)
+    if not m: return "施工单缺 `- 需求单：<相对路径>`"
+    p = Path(m[-1].strip())
+    if not p.is_absolute():
+        cands = [root / p, root / ".workbench" / p]   # 写 plans/x.md 或 .workbench/plans/x.md 都认
+        p = next((c for c in cands if c.is_file()), cands[0])
+    if not p.is_file(): return f"需求单不存在或不是文件：{p}"
+    try:
+        bt = p.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError) as e:
+        return f"需求单读不了：{p}（{e}）"
+    if "需求单" not in bt.split("\n", 1)[0]: return f"{p} 首行不是需求单（要含 需求单）"
+    if "## 用户确认" not in bt: return f"{p} 缺 `## 用户确认` 段"
+    # 只取该段内、同一行内的原话；空行/换行不能顶替，下一个 `## ` 标题之后不算（评审 A：段外原话曾被取用）
+    seg = bt.split("## 用户确认", 1)[1]
+    end = re.search(r"^##[ \t]", seg, re.M)
+    if end: seg = seg[:end.start()]
+    for ln in seg.splitlines():
+        if re.match(r"^-[ \t]*原话[：:]", ln):
+            say = re.sub(r"^-[ \t]*原话[：:][ \t]*", "", ln).strip()
+            if say and say.lower() not in ("无", "无。", "待填", "（待填）", "(待填)", "-", "—", "todo", "tbd") \
+                    and not say.startswith("<") and "用户确认时的原话" not in say:
+                return ""
+            return f"{p} 的 `## 用户确认` 里 `- 原话：` 还是空的/占位符"
+    return f"{p} 的 `## 用户确认` 段里没有 `- 原话：`"
+
+
+def register_plan(d, path, nobrief=""):
     p = Path(path)
     if not p.exists(): die(f"单子不存在：{p}")
     mode, steps, missing = parse_plan(p)
@@ -102,6 +131,9 @@ def register_plan(d, path):
     if mode == "build":
         deps = re.findall(r"^-依据：(.+)$", txt, re.M) or re.findall(r"依据[：:]\s*(.+)", txt)
         if not deps or all(x.strip() in ("", "无", "-", "—") for x in deps): die("施工单必须 `- 依据：…`")
+        why = "" if nobrief else brief_missing(txt, ROOT.parent)
+        if why: die(why + "。先写需求单、列出疑问问用户、总结并经用户确认，再开施工单；接续历史单用 --nobrief \"<理由>\"（会记进卡）", 2)
+        if nobrief: d["nobrief"] = nobrief
     d["plan"] = {"path": rel(p), "mode": mode, "total": len(steps), "done": []}
     d["progress"] = f"步骤 0/{len(steps)}"
     print("提醒：第一性原理——代码极简、命名通俗、禁生僻词；只砍无实测证据的防御代码，门禁之魂一条不减（CHARTER §11）")
@@ -140,7 +172,7 @@ def cmd_init(a):
         for h in (ROOT / "hooks").glob("*.py"): (wbdir / "hooks" / h.name).write_bytes(h.read_bytes())
     snippet = ("## 白泽 · 工作区 Agent 协议（所有客户端必须遵守）\n\n"
                "凡在本目录工作的 agent，开工先读 `.workbench/PROTOCOL.md`，并：\n"
-               "1. 登记：`python .workbench/wb.py start --id <client>-<role>-<短名> --task \"<动词+对象+验收>\" --plan <单子.md>`；非开发任务 `--noplan \"<理由>\"`。记下 token=，压缩后 `list --mine <token>` 找回，不要再 start。\n"
+               "1. 开工先对齐需求：写 `plans/<日期>-<短名>.md` 需求单（目标/约束/未知与结论），有疑问一次列 ≤5 条问用户（能自己查的不问），用人话总结并等用户明确确认（\"确认/可以/开始\"）；确认后才能开施工单——`wb.py` 会拒没有需求单的施工单，接续历史单用 `--nobrief \"<理由>\"`。然后登记：`python .workbench/wb.py start --id <client>-<role>-<短名> --task \"<动词+对象+验收>\" --plan <施工单.md>`；非开发任务 `--noplan \"<理由>\"`。记下 token=，压缩后 `list --mine <token>` 找回，不要再 start。\n"
                "2. 每步 `update --progress \"N/N\"`；等别人 `--status blocked --reason … --blocked-on <id>`；等人 `--status waiting --reason … --question …`。\n"
                "3. 结论立即 `note --title … --conclusion … --evidence …`；收尾 `done --summary \"<数字+对象+路径>\" --artifacts \"<相对路径>\"`。\n"
                 "4. 实况：`python .workbench/desk.py`（无参，端口落 .workbench/desk.port，首启自动分配）。**起完台子第一条回复就把完整网址给用户**（`http://127.0.0.1:<desk.port>`；WSL 工作区报 `http://<WSL-IP>:<desk.port>`，Windows 用这个），不要只说“已启动”，更不要等用户问端口。心跳命令退出码 ≠0 = 没写。\n")
@@ -235,6 +267,7 @@ def cmd_audit(a):  # 合规审计：只报不拦（V3–V9 见 review/2026-12-02
             elif upd and first_ev and aid not in evs and upd > ts(first_ev): issues.append(("直写嫌疑", "本卷 events 无此卡任何事件"))
             if isinstance(d.get("history"), list) and len(d["history"]) >= 3: issues.append(("重开≥3", f"history={len(d['history'])}"))
             if num(d.get("force_count")) >= 2: issues.append(("force≥2", f"force_count={d['force_count']}"))
+            if d.get("nobrief"): issues.append(("跳过需求单", f"nobrief={d['nobrief']}"))
             if num(d.get("beats")) >= 3: issues.append(("刷心跳", f"beats={d['beats']}"))
             if d.get("touch_suspect"): issues.append(("复用证据", "step evidence 哈希重复"))
             par = d.get("parent")
@@ -331,7 +364,7 @@ def _cmd_main(a):
         tok = secrets.token_hex(4); d["token_hash"] = hashlib.sha256(tok.encode()).hexdigest(); d["beats"] = 0
         d.setdefault("cwd", os.getcwd())
         if "/" in a.id and not d.get("parent"): d["parent"] = a.id.rsplit("/", 1)[0]
-        if a.plan: register_plan(d, a.plan)
+        if a.plan: register_plan(d, a.plan, getattr(a, "nobrief", "") or "")
         else: d["noplan"] = a.noplan
         stamp(d); save(p, d); event(d, "start", changed=sorted(sup))
         print(f"ok start {a.id} [{d['status']}] {d.get('progress', '')} next={d.get('next', '')}\ntoken={tok}"); return
@@ -367,7 +400,7 @@ def _cmd_main(a):
         d.update(diff)
         if diff.get("status") == "working":
             for k in ("reason", "blocked_on", "question"): d.pop(k, None)
-        if a.plan: register_plan(d, a.plan)
+        if a.plan: register_plan(d, a.plan, getattr(a, "nobrief", "") or "")
         stamp(d); save(p, d); event(d, "update", changed=sorted(diff))
         print(f"ok update {a.id} [{d['status']}] {d.get('progress', '')}" + (f" 施工单 {len(d['plan']['done'])}/{d['plan']['total']}" if d.get("plan") else "") + f" next={d.get('next', '')}"); return
     if a.cmd == "done":
@@ -409,9 +442,10 @@ def main():
             if "_" in k: s.add_argument(f"--{k}", f"--{k.replace('_', '-')}", dest=k)
             else: s.add_argument(f"--{k}")
         s.add_argument("--status", choices=STATUSES); s.add_argument("--plan"); s.add_argument("--aborted")
-    sub.choices["start"].add_argument("--noplan"); sub.choices["start"].add_argument("--force", action="store_true")
+    sub.choices["start"].add_argument("--noplan"); sub.choices["start"].add_argument("--nobrief"); sub.choices["start"].add_argument("--force", action="store_true")
+    sub.choices["update"].add_argument("--nobrief")
     sub.choices["done"].add_argument("--force", action="store_true")
-    s = sub.add_parser("plan"); s.add_argument("--id", required=True); s.add_argument("--file", required=True); s.add_argument("--token")
+    s = sub.add_parser("plan"); s.add_argument("--id", required=True); s.add_argument("--file", required=True); s.add_argument("--token"); s.add_argument("--nobrief")
     s = sub.add_parser("step"); s.add_argument("--id", required=True); s.add_argument("--n", type=int, required=True); s.add_argument("--evidence", required=True); s.add_argument("--token")
     n = sub.add_parser("note"); n.add_argument("--id", required=True); n.add_argument("--token")
     for k in ("title", "conclusion", "evidence", "decision", "todo"): n.add_argument(f"--{k}", default=None)
@@ -449,7 +483,7 @@ def main():
         d, p = load(a.id)
         if not p.exists(): die(f"{a.id} 还没 start", 3)
         need_token(a, d)
-        if a.cmd == "plan": register_plan(d, a.file); kind = "plan"
+        if a.cmd == "plan": register_plan(d, a.file, getattr(a, "nobrief", "") or ""); kind = "plan"
         else: record_step(d, a.n, a.evidence); kind = "step"
         stamp(d); save(p, d); event(d, kind, **({"n": a.n, "evidence": a.evidence} if kind == "step" else {}))
         print(f"ok {kind} {a.id} 步骤 {len(d['plan']['done'])}/{d['plan']['total']} next={d.get('next', '')}"); return

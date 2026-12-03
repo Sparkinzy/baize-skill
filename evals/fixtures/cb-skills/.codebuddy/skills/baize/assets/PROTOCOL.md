@@ -1,9 +1,9 @@
-# 白泽图 · Workspace Agent Protocol v3.1
+# 白泽图 · Workspace Agent Protocol v3.2
 
 > 白泽：知万物之名。凡在本工作区做事的 agent，有名（id）、有形（心跳）、有据（单子与笔记），白泽台上无所遁形。
 > 适用：所有在**本文件所在工作区根目录**（`.workbench/` 的上一级）下工作的 agent，不论客户端是千问办公、WorkBuddy、Codex、Claude Code、DeepSeek Harness (dsh) 还是其他。
 > 便携：本协议与白泽印不绑定任何项目。引入新项目：`python <已有项目>/.workbench/wb.py init <新项目目录>`。项目专属绑定（专用面板、业务接入）写 `.workbench/PROJECT.md`，不进本文件。
-> 版本：v3.1（2026-12-03）。v2 基线由 6 份对抗评审汇总修订；此后各版变更按 §10 实施状态表逐条登记，评审记录在各工作区 `.workbench/review/`。
+> 版本：v3.2（2026-12-03）。v2 基线由 6 份对抗评审汇总修订；此后各版变更按 §10 实施状态表逐条登记，评审记录在各工作区 `.workbench/review/`。
 
 ## 0. 三条总则
 
@@ -94,14 +94,16 @@ done 后：update → 拒；note 不许改 updated_at；再 start = 新一轮
 
 **收尾义务（v3.0）**：会话结束前，自己的卡必须离开 working（done / blocked / waiting）。装了 Stop 守卫的客户端（§8）会话结束时卡仍 working → 守卫阻塞并把"先收尾"喂回模型，最多 2 次，第 3 次放行并留 `stopguard/<id>.json`（`audit` 列为"守卫放行"）；没装守卫的靠 `audit` + 人处置。
 
-## 5. 工作流：验证单 → 施工单 → 测试
+## 5. 工作流：需求单 → 验证单 / 施工单 → 测试
+
+**需求单（v3.2，用户指令 2026-12-03）**：`start` 之后、开施工单之前，必须先对齐需求——分析（目标 / 约束 / 未知与结论）、把会改变做法的疑问**一次列完 ≤5 条**问用户（能自己查的事实不问），然后用人类语言总结（"你要什么 / 我打算怎么做 / 不做什么 / 要你拍板的"）发用户，**用户明确回"确认/可以/开始"才算确认**。结论写 `.workbench/plans/<日期>-<短名>.md` 需求单（模板 `模板-需求单.md`），确认原话抄进 `## 用户确认`。**门禁**：施工单必须写 `- 需求单：<相对工作区根的路径>`（`.workbench/plans/x.md` 或 `plans/x.md` 都认），且该文件首行含"需求单"、有 `## 用户确认` 段、该段内 `- 原话：` 非空非占位；缺任一项 `start --plan` 直接 rc 2。验证单与 `--noplan` 不受此限（探索/研究不需要用户先点头）。接续历史单或用户明确要求跳过时用 `--nobrief "<理由>"`，卡片记 `nobrief`，审计可见。
 
 `start` 必带 `--plan <单子>` 或 `--noplan "<理由>"`。研究/评审/运维/生成类用 `--noplan`；**要改代码或要证实一个想法，先开单**。单子是 markdown，放 `plans/`，用模板起头，步骤用 `### S<n> <动词+对象>` 起头。
 
 | | 验证单 | 施工单 |
 |---|---|---|
 | 什么时候 | 想法/路线没证实 | 验证单判"成立"后，或改动本身无需验证 |
-| 必填 | 首行含"验证单"；`- 假设：`一句可被推翻；每步有**判据**（什么输出=成立/不成立） | `- 依据：`指向验证单的结论编号 / 任务书 / 事实卡；每步有**验收命令 + 期望输出** |
+| 必填 | 首行含"验证单"；`- 假设：`一句可被推翻；每步有**判据**（什么输出=成立/不成立） | `- 依据：`指向验证单的结论编号 / 任务书 / 事实卡；`- 需求单：`指向已确认的需求单；每步有**验收命令 + 期望输出** |
 | 测试 | **不写** | 只对验证过的行为写，放在实现步骤之后 |
 | 收尾 | `done --summary` 含 **成立 / 不成立 / 部分成立** + 依据 | 每步 `step --evidence "<实际输出>"`，全部 ✓ 才能 `done` |
 
@@ -210,6 +212,7 @@ $WB hooks --client workbuddy|dsh|claude-code [--dry-run]   # 装 SessionStart �
 | §9 台子默认只听回环 + `--host` 显式对外 + `/file` 路径校验（v3.1） | **已落地** desk.py（`DEFAULT_HOST=127.0.0.1`；`--host` 只认 `127.0.0.1`/`localhost`/`0.0.0.0`，具体网卡直接拒 rc 2——否则 `--status`/watchdog 探 127.0.0.1 探不到会静默降级；`0.0.0.0` 启动告警；`/file` 改 `relative_to`，3.8 可用；`--status` 与 SessionStart 注入地址按平台给（原生 127.0.0.1、WSL 给 WSL IP）；启动行改称"只读工作区"）。回归 `evals/scripts/desk-host.ps1`（6 断言：默认绑定 / 穿越 404 / 兄弟前缀 404 / 合法 200 / `--host 0.0.0.0` 全网卡 / 具体网卡被拒），已登记 `evals/cases/desk-host.yaml`；对 HEAD 旧版复现兄弟前缀 200，证明断言有鉴别力。已知限制：无鉴权与 HTTPS；`/file` 可读整个工作区（项目面板读产物所需），非仅 `.workbench/`；`/file` 会按扩展名回 text/html 且同源、无 CSP 与 Host 校验（DNS rebinding 面），工作区里被塞恶意 HTML 时能反打台子；`/api/state` 仍下发 `token_hash`（HTTP 无写接口，台子不持有明文 token）；token 经模型上下文回传（审计项 W007，属设计取舍未改）；`pythonw`/watchdog 拉起时启动告警不可见 |
 | §9 起台子必须主动报网址（v3.1，用户指令 2026-12-03） | **文档 + init 文案**：PROTOCOL §9"启动即报门"、`SKILL.md` 流程 A/C、`README.md` 看实况、`.skill-metadata.yaml` 的 open-desk prompt（中英）、`wb.py cmd_init` 的 AGENTS 段落第 4 条与 init 打印，统一要求"起完台子第一条回复就给出 `http://127.0.0.1:<desk.port>`（换成实际数字，以启动打印为准），不许等用户问端口"。行为变更仅 `desk.py --status` 文案（没在跑时不再打印网址，改印"没在跑（端口 N 未监听）"rc1）；门禁未变（17/17、10/10、2/2）。老项目升级：`wb.py init <目录> --force` 只覆盖工具文件、**不改**已有 AGENTS.md（实测三种情形），该句需手工补；只有 AGENTS.md 不含"白泽"字样时 init 才会追加段落。已知限制：watchdog 自动拉起台子时没有 agent 在场转述，条款不适用——用户可 `desk.py --status` 自查 |
 | §9 台子页面带工作区名（v3.1，用户指令 2026-12-03） | **已落地** `/api/state` 增 `workbench.workspace{name,path}`；`desk.html` 页头显示工作区名+绝对路径，浏览器标签为 `白泽台 · <工作区名>`（读不到该字段时标签保持"白泽台"、页头提示"旧版台子没报工作区名"）。两端需同时升级：旧 py + 新 html 只是少个名字，不崩；新 py + 旧 html 多一个字段，无副作用。未做"一台看多工作区并按组展示"（另单） |
+| §5 需求单：先分析/提问/总结/确认，再开施工单（v3.2，用户指令 2026-12-03） | **已落地** wb.py `brief_missing()`：施工单须 `- 需求单：` 指向一份首行含"需求单"、有 `## 用户确认` 且该段内 `- 原话：` 非空非占位的文件（空行、`（待填）`/`无`/TODO、照抄模板都判不确认），否则 `start` / `update` / `plan` 三个入口 rc 2；`--nobrief "<理由>"` 显式跳过并记卡（`audit` 列"跳过需求单"）。验证单、`--noplan` 不受限。模板 `plans/模板-需求单.md` 随 init 分发；`cmd_init` 的 AGENTS 第 1 条、`SKILL.md` 流程 B、本文件 §5 已写全流程。门禁电池 note-plan 组补 6 断言（10→16，合计 35）。已知限制：门禁只校验"有没有确认过的需求单"，不判断需求本身是否清晰，也不防"agent 自己编一句原话"；把开发写成 `--noplan "运维"` 或把施工单标题改成"验证单"能绕过（协议已声明类型由首行定，改标只严不松：验证单多要假设+判据+成立结论）；需求单可指向工作区外文件。`--nobrief` 是显式出口，滥用会被 audit 列出 |
 | §9 WSL 工作区台子让宿主机能打开（v3.1，用户指令 2026-12-03） | **已落地** desk.py：`IS_WSL`（`/proc/version`，`/.dockerenv` 排除容器）+ `wsl_ip()`（先 `ip -4 -o addr show eth0`，退 UDP 源地址；rocky9 无 `hostname` 命令）+ `windows_reachable()`（绑 WSL IP 探测：绑得上=只绑回环，EADDRINUSE=绑了 0.0.0.0）。WSL 默认绑 `0.0.0.0`，启动行与 `--status` 都报 `http://<WSL-IP>:<port>`；`--host 127.0.0.1` 可强制回环。POSIX 开 `SO_REUSEADDR`（`Desk` 与占用探针），修掉"浏览器访问后 TIME_WAIT 导致 `--restart`/watchdog 60s 内起不来"；Windows 仍关闭以免地址劫持。实测：WSL 绑回环 → Windows `127.0.0.1/localhost/<WSL-IP>` 全失败；绑 0.0.0.0 → Windows 用 `<WSL-IP>:port` 200、`localhost` 失败；TIME_WAIT 下 stop→立起重绑成功、真 LISTEN 仍 rc1。已知限制：`--restart` 不保留上次 `--host`（回落平台默认）；watchdog 拉起按平台默认（WSL 即 0.0.0.0，无告警转述）；WSL IP 重启会变；`desk-host.ps1` 仅 Windows，WSL 靠评审实测。未做：`netsh portproxy` 自动转发（要管理员、重启失效）、WSL `networkingMode` 改动 |
 | 用户第一性原理指令（2026-12-01）移除：selfcheck、--from-file、history/round 记账、thinking 兼容、load/replace 长重试 | 已移除；门禁全留。原 S9 的 selfcheck/from-file 部分作废，wb.cmd 仍可选 |
 | 被评审证错、不再采用的修法 | O_EXCL 锁文件（崩溃后静默丢事件）、共用 `.json.tmp`、mtime 校验 evidence（touch 绕过）、全小写 id 正则（拒 7/12 真实 id）、`list --client` 作主找回路径 |
