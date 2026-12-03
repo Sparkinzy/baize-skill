@@ -17,7 +17,7 @@ metadata:
 
 # 白泽（Baize）
 
-> 母本工具版本：wb.py v2.2 + PROTOCOL v3.0（2026-12-03；门禁电池 29 断言 + codebuddy 真引擎行为评测实测通过；audit/Stop 守卫 20 项实测）。第一性原理：只留心跳+单子+证据+并发安全+防冒名；无实测证据的防御机制（selfcheck/--from-file/history 记账）已移除。
+> 母本工具版本：wb.py v2.2 + PROTOCOL v3.1（2026-12-03；门禁电池 29 断言 + codebuddy 真引擎行为评测实测通过；audit/Stop 守卫 20 项实测）。第一性原理：只留心跳+单子+证据+并发安全+防冒名；无实测证据的防御机制（selfcheck/--from-file/history 记账）已移除。
 
 万物有名，有名则可见。让同一工作区里所有客户端的 agent 把"我是谁、在做什么、做到哪、下一步、卡在什么、结论"写进本地结构化文件，人只看台子，不翻对话。
 
@@ -57,7 +57,7 @@ python ~/.agents/skills/baize/assets/wb.py init <项目目录>      # 安装副�
 - 已初始化会拒绝；**升级工具用 `init --force`**：只覆盖 wb.py/PROTOCOL/desk/模板，不碰 agents/notes/plans 数据，`desk.port` 也保留。
 - 项目专属绑定（专用面板、业务编排接入）写 `<项目>/.workbench/PROJECT.md`，不写进 PROTOCOL。
 - 验证：`python <项目>/.workbench/wb.py list` rc=0。
-- 告诉用户台子命令：`python <项目>/.workbench/desk.py`（不带 --port）。端口按工作区自动落在 `.workbench/desk.port`（路径哈希 8788–8887，可手改），启动打印的 URL 即台子。**默认只监听 `127.0.0.1`（仅本机）**；要让同事看才显式 `--host 0.0.0.0`（无鉴权，能读工作区内任意文件，属有意识的安全降级）。**每个工作区端口不同——换工作区先看它的 desk.port，别默认 8788**；端口被占会直接报错退出、绝不叠绑。
+- 告诉用户台子命令：`python <项目>/.workbench/desk.py`（不带 --port）。端口按工作区自动落在 `.workbench/desk.port`（路径哈希 8788–8887，可手改），启动打印的 URL 即台子。**默认只监听 `127.0.0.1`（仅本机）**；要让同事看才显式 `--host 0.0.0.0`（无鉴权，能读工作区内任意文件，属有意识的安全降级）。**每个工作区端口不同——换工作区先看它的 desk.port，别默认 8788**；端口被占会直接报错退出、绝不叠绑。**起完台子必须直接把完整网址报给用户**（`http://127.0.0.1:<desk.port>`），不要等对方问端口。
 - 用户常用 WorkBuddy / DeepSeek Harness / Claude Code 时，装一次自动登记与收尾守卫：`python <项目>/.workbench/wb.py hooks --client workbuddy|dsh|claude-code`（幂等、先备份；`--dry-run` 先看）。装完 WorkBuddy 要彻底退出重开，dsh 要重启。
 
 ## 流程 B · 在已有 .workbench 的目录开工（任何客户端）
@@ -90,7 +90,7 @@ python <项目>/.workbench/desk.py --status | --stop | --restart   # 探活 rc 0
 python <项目>/.workbench/watchdog.py --install   # 登录自启常驻看门狗：30s 探活、连续 3 次没应答自动 restart（每工作区一个，最长约 45s 恢复）
 ```
 
-只读：全员卡（状态/task/progress/施工单 K/N/next/卡点/多久没动）、事件流、结论笔记。写入仅 `desk.port`（缺省时补）、`desk.pid`、`watchdog.pid`、`watchdog.log`。**台子掉了先 `desk.py --status`；装了 watchdog 会自动拉起，想确认就看 `watchdog.log`。**
+只读：全员卡（状态/task/progress/施工单 K/N/next/卡点/多久没动）、事件流、结论笔记。写入仅 `desk.port`（缺省时补）、`desk.pid`、`watchdog.pid`、`watchdog.log`。**起完台子第一条回复就给网址**（`http://127.0.0.1:<desk.port>`），别让用户问端口。**台子掉了先 `desk.py --status`；装了 watchdog 会自动拉起，想确认就看 `watchdog.log`。**
 
 ## 流程 D · 合规：发现与强制（用户问"agent 不遵守怎么发现 / 怎么让他遵守"）
 

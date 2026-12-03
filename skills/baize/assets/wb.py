@@ -143,7 +143,7 @@ def cmd_init(a):
                "1. 登记：`python .workbench/wb.py start --id <client>-<role>-<短名> --task \"<动词+对象+验收>\" --plan <单子.md>`；非开发任务 `--noplan \"<理由>\"`。记下 token=，压缩后 `list --mine <token>` 找回，不要再 start。\n"
                "2. 每步 `update --progress \"N/N\"`；等别人 `--status blocked --reason … --blocked-on <id>`；等人 `--status waiting --reason … --question …`。\n"
                "3. 结论立即 `note --title … --conclusion … --evidence …`；收尾 `done --summary \"<数字+对象+路径>\" --artifacts \"<相对路径>\"`。\n"
-                "4. 实况：`python .workbench/desk.py`（无参，端口落 .workbench/desk.port，首启自动分配）。心跳命令退出码 ≠0 = 没写。\n")
+                "4. 实况：`python .workbench/desk.py`（无参，端口落 .workbench/desk.port，首启自动分配）。**起完台子第一条回复就把完整网址给用户**（`http://127.0.0.1:<desk.port>`），不要只说“已启动”，更不要等用户问端口。心跳命令退出码 ≠0 = 没写。\n")
     ag = tgt / "AGENTS.md"
     if ag.exists():
         txt = ag.read_text(encoding="utf-8-sig")
@@ -152,7 +152,7 @@ def cmd_init(a):
     if not (tgt / "CLAUDE.md").exists(): (tgt / "CLAUDE.md").write_text("先读 AGENTS.md，再读 .workbench/PROTOCOL.md，按协议登记心跳。\n", encoding="utf-8")
     (wbdir / "source.json").write_text(json.dumps({"master": str(ROOT), "wb_sha8": hashlib.sha256((ROOT / "wb.py").read_bytes()).hexdigest()[:8],
         "proto_sha8": hashlib.sha256((ROOT / "PROTOCOL.md").read_bytes()).hexdigest()[:8] if (ROOT / "PROTOCOL.md").exists() else "", "at": now_iso()}, ensure_ascii=False), encoding="utf-8")
-    print(f"ok init {tgt}\n台子：python {wbdir / 'desk.py'}（无参，端口落 desk.port）\n自动登记+收尾守卫：python {wbdir / 'wb.py'} hooks --client workbuddy|dsh|claude-code")
+    print(f"ok init {tgt}\n台子：python {wbdir / 'desk.py'}（无参，端口落 desk.port）——起来后把完整网址（http://127.0.0.1:<端口>）报给用户\n自动登记+收尾守卫：python {wbdir / 'wb.py'} hooks --client workbuddy|dsh|claude-code")
 def cmd_list(a):
     rows = []
     for p in sorted(AGENTS.glob("*.json")):

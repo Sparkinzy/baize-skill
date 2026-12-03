@@ -259,7 +259,7 @@ if __name__ == "__main__":
         port = pick_port(WB, a.port or None)
         ok = alive(port)
         pid = pidf.read_text(encoding="utf-8-sig").strip() if ok and pidf.exists() else "?"
-        print(f"{'在跑' if ok else '没在跑'} http://127.0.0.1:{port}" + (f" pid={pid}" if ok else ""))
+        print(f"在跑 http://127.0.0.1:{port} pid={pid}" if ok else f"没在跑（端口 {port} 未监听）")
         sys.exit(0 if ok else 1)
     if a.stop or a.restart:
         rc = stop()
