@@ -57,7 +57,7 @@ python ~/.agents/skills/baize/assets/wb.py init <项目目录>      # 安装副�
 - 已初始化会拒绝；**升级工具用 `init --force`**：只覆盖 wb.py/PROTOCOL/desk/模板，不碰 agents/notes/plans 数据，`desk.port` 也保留。
 - 项目专属绑定（专用面板、业务编排接入）写 `<项目>/.workbench/PROJECT.md`，不写进 PROTOCOL。
 - 验证：`python <项目>/.workbench/wb.py list` rc=0。
-- 告诉用户台子命令：`python <项目>/.workbench/desk.py`（不带 --port）。端口按工作区自动落在 `.workbench/desk.port`（路径哈希 8788–8887，可手改），启动打印的 URL 即台子。**每个工作区端口不同——换工作区先看它的 desk.port，别默认 8788**；端口被占会直接报错退出、绝不叠绑。
+- 告诉用户台子命令：`python <项目>/.workbench/desk.py`（不带 --port）。端口按工作区自动落在 `.workbench/desk.port`（路径哈希 8788–8887，可手改），启动打印的 URL 即台子。**默认只监听 `127.0.0.1`（仅本机）**；要让同事看才显式 `--host 0.0.0.0`（无鉴权，能读工作区内任意文件，属有意识的安全降级）。**每个工作区端口不同——换工作区先看它的 desk.port，别默认 8788**；端口被占会直接报错退出、绝不叠绑。
 - 用户常用 WorkBuddy / DeepSeek Harness / Claude Code 时，装一次自动登记与收尾守卫：`python <项目>/.workbench/wb.py hooks --client workbuddy|dsh|claude-code`（幂等、先备份；`--dry-run` 先看）。装完 WorkBuddy 要彻底退出重开，dsh 要重启。
 
 ## 流程 B · 在已有 .workbench 的目录开工（任何客户端）
@@ -85,6 +85,7 @@ $WB done --id … --token <token> --summary "<数字+对象+路径>" --artifacts
 
 ```bash
 python <项目>/.workbench/desk.py      # 端口见 <项目>/.workbench/desk.port；被占直接报错，不叠绑
+python <项目>/.workbench/desk.py --host 0.0.0.0   # 显式对局域网开放（无鉴权）；默认只本机，日常别加
 python <项目>/.workbench/desk.py --status | --stop | --restart   # 探活 rc 0/1 | 按 desk.pid 停 | 停旧再起
 python <项目>/.workbench/watchdog.py --install   # 登录自启常驻看门狗：30s 探活、连续 3 次没应答自动 restart（每工作区一个，最长约 45s 恢复）
 ```

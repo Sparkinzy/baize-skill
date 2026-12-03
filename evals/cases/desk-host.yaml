@@ -1,0 +1,10 @@
+id: desk-host
+title: 台子绑定与 /file 越权回归（默认回环 / 穿越拒绝 / --host 限制）
+input:
+  prompt: Reply with READY.
+expect:
+  exit_code: 0
+judge:
+  type: script
+  script_path: evals/scripts/desk-host.ps1
+  timeout_seconds: 150

@@ -66,7 +66,7 @@ def main():
     if os.path.isfile(port_file):
         n = open(port_file, encoding="utf-8-sig").read().strip()
         if n.isdigit():
-            desk = f"台子：http://localhost:{n}"
+            desk = f"台子：http://127.0.0.1:{n}"
     emit(
         f"[白泽 SessionStart hook] 本会话已自动登记到白泽台：id={aid} token={token}（client={client}）。\n"
         f"在开始任何正文工作之前，第一步必须补全任务（不要再 start）：\n"

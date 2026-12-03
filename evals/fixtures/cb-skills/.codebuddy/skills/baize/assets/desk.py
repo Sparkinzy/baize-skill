@@ -1,6 +1,7 @@
-"""白泽台 · 便携只读工作台（stdlib，无依赖）。只读 .workbench/，写入只有 desk.port（缺省时补）与 desk.pid（运行中）。
-用法：python .workbench/desk.py [--port N]            端口按工作区：--port > .workbench/desk.port > 路径哈希（8788–8887）
+"""白泽台 · 便携只读工作台（stdlib，无依赖）。只读工作区（台面数据取自 .workbench/，/file 可读工作区内任意文件），写入只有 desk.port（缺省时补）与 desk.pid（运行中）。
+用法：python .workbench/desk.py [--port N] [--host H]   端口按工作区：--port > .workbench/desk.port > 路径哈希（8788–8887）
       python .workbench/desk.py --status | --stop | --restart   探活(rc 0/1) | 按 desk.pid 停 | 停旧再起（v2.9）
+      --host 默认 127.0.0.1（仅本机）；0.0.0.0 是显式对外开放（无鉴权），默认绝不对外。
 端口被别的进程占着直接报错退出，绝不叠绑。常驻守护见 watchdog.py。通用件：不绑定任何项目。项目增强见 PROJECT.md 与项目自有面板。"""
 import argparse, hashlib, json, os, signal, socket, subprocess, sys, time
 from datetime import datetime
@@ -12,6 +13,8 @@ from urllib.request import urlopen
 ROOT = Path(__file__).resolve().parent.parent   # 兜底：脚本所在工作区
 WB = ROOT / ".workbench"
 HERE = Path(__file__).resolve().parent
+DEFAULT_HOST = "127.0.0.1"   # 只本机；对外要显式 --host 0.0.0.0
+LOOPBACK = ("127.0.0.1", "localhost")
 
 
 def find_root(explicit=None):
@@ -197,7 +200,11 @@ class H(BaseHTTPRequestHandler):
         if u.path == "/file":
             rel = unquote(parse_qs(u.query).get("path", [""])[0])
             p = (ROOT / rel).resolve()
-            if not str(p).startswith(str(ROOT)) or not p.is_file():
+            try:
+                p.relative_to(ROOT)   # 兄弟前缀（ROOT\..\w2\x）与 .. 穿越都拒；3.8 可用
+            except ValueError:
+                return self._send(404, b"not found", "text/plain; charset=utf-8")
+            if not p.is_file():
                 return self._send(404, b"not found", "text/plain; charset=utf-8")
             ctype = {".md": "text/markdown; charset=utf-8", ".html": "text/html; charset=utf-8",
                      ".json": "application/json; charset=utf-8", ".png": "image/png", ".jpg": "image/jpeg"}.get(p.suffix, "application/octet-stream")
@@ -213,6 +220,7 @@ class H(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(prog="desk")
     ap.add_argument("--port", type=int, default=0, help="0 = 按工作区（desk.port，缺省路径哈希）")
+    ap.add_argument("--host", default=DEFAULT_HOST, help=f"监听地址，默认 {DEFAULT_HOST}（仅本机）；0.0.0.0 = 对局域网开放，无鉴权，慎用")
     ap.add_argument("--workspace")
     ap.add_argument("--status", action="store_true", help="只探活：在跑 rc0，否则 rc1")
     ap.add_argument("--stop", action="store_true", help="按 desk.pid 停台子")
@@ -220,6 +228,9 @@ if __name__ == "__main__":
     a = ap.parse_args()
     ROOT = find_root(a.workspace); WB = ROOT / ".workbench"
     pidf = WB / "desk.pid"
+    if a.host not in LOOPBACK + ("0.0.0.0",):
+        print("--host 只认 127.0.0.1（或 localhost，默认仅本机）与 0.0.0.0（对外）：指定具体网卡时 --status/watchdog 探不到台子，会被静默降级", file=sys.stderr)
+        sys.exit(2)
 
     def stop():
         """只按 desk.pid 杀；杀完看端口还有没有人应答（旧版起的台子没 pid 文件，不杀，但要说）"""
@@ -248,7 +259,7 @@ if __name__ == "__main__":
         port = pick_port(WB, a.port or None)
         ok = alive(port)
         pid = pidf.read_text(encoding="utf-8-sig").strip() if ok and pidf.exists() else "?"
-        print(f"{'在跑' if ok else '没在跑'} http://localhost:{port}" + (f" pid={pid}" if ok else ""))
+        print(f"{'在跑' if ok else '没在跑'} http://127.0.0.1:{port}" + (f" pid={pid}" if ok else ""))
         sys.exit(0 if ok else 1)
     if a.stop or a.restart:
         rc = stop()
@@ -259,11 +270,14 @@ if __name__ == "__main__":
     if port_busy(port):
         sys.exit(f"端口 {port} 已被占用（desk.pid 不存在或不是它，不杀）；换端口：desk.py --port <n>，或改 {WB / 'desk.port'}")
     try:
-        desk = Desk(("0.0.0.0", port), H)
+        desk = Desk((a.host, port), H)
     except OSError as e:
         sys.exit(f"端口 {port} 已被占用（{e}）；换端口：desk.py --port <n>，或改 {WB / 'desk.port'}")
     pidf.write_text(str(os.getpid()), encoding="utf-8")
-    print(f"白泽台 http://localhost:{port}  （只读 {WB}）", flush=True)
+    bind = desk.server_address[0]
+    print(f"白泽台 http://127.0.0.1:{port}  （只读 {ROOT}；监听 {bind}）", flush=True)
+    if a.host not in LOOPBACK:
+        print(f"注意：监听 {bind} —— 同网段任何人不带密码就能只读本工作区；用完改回默认（127.0.0.1）", flush=True)
     try:
         desk.serve_forever()
     finally:

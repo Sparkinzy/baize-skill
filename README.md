@@ -74,9 +74,10 @@ $WB done   --id … --token <token> --summary "<数字+对象+路径>" --artifac
 
 ```bash
 python <项目>/.workbench/desk.py        # 无参：端口按工作区落 .workbench/desk.port（8788–8887），启动打印 URL
+python <项目>/.workbench/desk.py --host 0.0.0.0   # 显式对局域网开放（无鉴权，能读工作区内任意文件）；默认只本机
 ```
 
-只读，写入只有 `desk.port`（缺省时补）与 `desk.pid`（运行中）。端口被占直接报错退出，不叠绑。**每个工作区端口不同——换工作区先看它的 desk.port。**
+只读，写入只有 `desk.port`（缺省时补）与 `desk.pid`（运行中）。**默认监听 `127.0.0.1`，只有显式 `--host` 才对外**——台子没有登录，对外开放等于把工作区内容摊给同网段。端口被占直接报错退出，不叠绑。**每个工作区端口不同——换工作区先看它的 desk.port。**
 
 ## 守护：一键重启 + 常驻看门狗
 
@@ -119,6 +120,7 @@ python <项目>/.workbench/wb.py audit --fix  # 只修一项：去掉卡 JSON �
 skill-up run evals/eval.yaml          # 门禁电池：生命周期 / 笔记与单子 / 并发
 skill-up run evals/eval-agent.yaml    # 真引擎行为评测
 python evals/scripts/gates.py lifecycle   # 不装 skill-up 也能直接跑某一组（lifecycle / note-plan / concurrency）
+powershell -NoProfile -File evals/scripts/desk-host.ps1   # 台子绑定与 /file 越权回归（6 断言）
 ```
 
 只在开发仓库跑（安装副本不含 evals）。judge 脚本被 skill-up 拷到临时目录时找不到 `gates.py`，回退用环境变量 `BAIZE_REPO` 指向仓库（未设则 `~\www\baize-skill`）；仓库不在默认位置就 `set BAIZE_REPO=<仓库路径>`。

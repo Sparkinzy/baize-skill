@@ -21,6 +21,7 @@ cases:
     - evals/cases/gates-lifecycle.yaml
     - evals/cases/gates-note-plan.yaml
     - evals/cases/gates-concurrency.yaml
+    - evals/cases/desk-host.yaml
   defaults:
     timeout_seconds: 180
 
