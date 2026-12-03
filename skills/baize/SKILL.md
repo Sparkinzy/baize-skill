@@ -12,7 +12,7 @@ user-invocable: true
 allowed-tools: Bash(python *wb.py:*), Bash(python *desk.py:*), Bash(python *watchdog.py:*)
 metadata:
   title: 白泽
-  version: 2.2.0
+  version: 2.3.0
 ---
 
 # 白泽（Baize）
