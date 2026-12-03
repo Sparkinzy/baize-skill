@@ -9,6 +9,7 @@ argument-hint: Name the project directory to initialize, or say what you want (o
 argument-hint-en: Name the project directory to initialize, or say what you want (open the desk / audit compliance / register work)
 argument-hint-zh: 给出要初始化的项目目录，或说明要做什么（打开白泽台 / 审计合规 / 登记开工）
 user-invocable: true
+allowed-tools: Bash(python *wb.py:*), Bash(python *desk.py:*), Bash(python *watchdog.py:*)
 metadata:
   title: 白泽
   version: 2.2.0
@@ -23,14 +24,15 @@ metadata:
 ## 结构（母本 / 实例分离）
 
 ```
-~/.agents/skills/baize/          ← 本 skill：母本（npx skills add 装入的副本，或维护者的 git clone）
-├── SKILL.md  .skill-metadata.yaml  README.md
-├── assets/                      ← 镜像 .workbench 工具层
-│   ├── wb.py  PROTOCOL.md  desk.py  desk.html  watchdog.py
-│   ├── hooks/session_start.py  stop_guard.py     ← 客户端 hook 脚本（SessionStart 自动登记 / Stop 收尾守卫）
-│   └── plans/模板-验证单.md  模板-施工单.md
-├── tools/sync_baize.py          ← 给 .claude/.codex/.codebuddy 建 junction（维护者用）
-└── evals/                       ← skill-up 回归（可选）
+安装副本（npx skills add 装入，无 .git）           开发仓库 git@github.com:Sparkinzy/baize-skill.git
+~/.agents/skills/baize/          ← 使用方拿到的   ~/www/baize-skill/                       ← 维护者（布局仿 agent-browser）
+├── SKILL.md  .skill-metadata.yaml               ├── skills/baize/   ← 就是左边那份：SKILL.md  .skill-metadata.yaml  assets/
+└── assets/                      ← 镜像 .workbench │   ├── wb.py  PROTOCOL.md  desk.py  desk.html  watchdog.py
+    ├── hooks/session_start.py  stop_guard.py     │   ├── hooks/session_start.py  stop_guard.py（SessionStart 自动登记 / Stop 收尾守卫）
+    └── plans/模板-验证单.md  模板-施工单.md       │   └── plans/模板-验证单.md  模板-施工单.md
+                                                  ├── tools/sync_baize.py   ← 开发仓库→fixture / 项目→开发仓库 / 给 WorkBuddy 建 junction
+                                                  ├── evals/                ← skill-up 回归（可选，不随 skill 安装）
+                                                  └── .claude-plugin/marketplace.json
 
 <项目>/.workbench/               ← 实例：init 生成，数据在这
 ├── wb.py PROTOCOL.md desk.py desk.html watchdog.py plans/ hooks/（工具副本+模板+hook 脚本）
@@ -39,16 +41,16 @@ metadata:
 ├── agents/ events.jsonl notes/ plans/ review/ stopguard/（运行数据）
 ```
 
-**铁律：assets 里的 wb.py 只用于 `init`。心跳一律用项目本地 `.workbench/wb.py`**——用母本写心跳会把数据写进 skill 目录。
+**铁律：assets 里的 wb.py 只用于 `init`。心跳一律用项目本地 `.workbench/wb.py`**——用母本写心跳会把数据写进 skill 目录。baize 自己的开发/测试也在它的工作区 `~/www/baize-skill/.workbench/` 登记心跳，不写别的项目名册。
 
-**定源与修订**：母本 `assets/` 为**版本真源**，项目 `.workbench/` 为**生效真源**。agent 执行、验收、审计只以项目副本为准，并用 `wb.py version` / `source.json` 登记版本锚；母本不直接驱动工作区运行。母本 `assets/` 或本文件的修订纳入**同一评审流程**：施工单 → ≥2 份带实测对抗评审 → `VERIFY.md` → `accepted/` → 同步母本，禁止只改母本不留记录。
+**定源与修订**：开发仓库 `skills/baize/assets/` 为**版本真源**，项目 `.workbench/` 为**生效真源**。agent 执行、验收、审计只以项目副本为准，并用 `wb.py version` / `source.json` 登记版本锚；安装副本不直接驱动工作区运行。开发仓库或本文件的修订纳入**同一评审流程**：施工单 → ≥2 份带实测对抗评审 → `VERIFY.md` → `accepted/` → 同步开发仓库并 push，禁止只改仓库不留记录。
 
-**母本由 GitHub 管理**：仓库 `git@github.com:Sparkinzy/baize-skill.git`。使用方 `npx skills add https://github.com/Sparkinzy/baize-skill`（装入文件副本，无 .git，`skills-lock.json` 锁 commit）；维护者把仓库 `git clone` 到 `~/.agents/skills/baize/`（main 分支，`.gitattributes` 强制 LF 以保 sha8 版本锚），同步母本后要 `git commit` + `git push`；换机器 clone 到同一路径再跑 `python tools/sync_baize.py` 建客户端 junction（`--from-project` 只在项目树内用项目自带的 `tools/sync_baize.py`）。评审记录（`review/`、`plans/`）留在各项目 `.workbench/`，不随仓库分发。
+**安装与维护分离**：使用方 `npx skills add Sparkinzy/baize-skill -g -a codex -a claude-code -a codebuddy -a trae`（装入文件副本到各客户端目录；`-a codex` 的全局路径就是 `~/.agents/skills/`，dsh 与千问办公也从这里读），升级 `npx skills update baize`。skills CLI 不认的客户端（WorkBuddy）用 `python ~/www/baize-skill/tools/sync_baize.py --link-clients` 建 junction 指向安装副本。**不要把开发仓库 clone 到 `~/.agents/skills/baize`**——会和 npx 安装撞目录；本机这份开发仓库在 `~/www/baize-skill`（`.gitattributes` 强制 LF 以保 sha8 版本锚）。评审记录（`review/`、`plans/`）留在各工作区 `.workbench/`，不随仓库分发。
 
 ## 流程 A · 给项目初始化白泽
 
 ```bash
-python ~/.agents/skills/baize/assets/wb.py init <项目目录>
+python ~/.agents/skills/baize/assets/wb.py init <项目目录>      # 安装副本（npx 装的）；维护者用 ~/www/baize-skill/skills/baize/assets/wb.py
 ```
 
 - 生成 `.workbench/`（工具+协议+模板）、写 `AGENTS.md` 段落与 `CLAUDE.md` 指针（已存在则追加/不动）。
@@ -135,4 +137,4 @@ skill-up run evals/eval.yaml        # 3 组门禁：生命周期 / 笔记与单�
 skill-up run evals/eval-agent.yaml
 ```
 
-报告在 `<技能目录>-workspace/iteration-N/`。注意：skill-up 会把 judge 脚本拷到临时目录执行，.ps1 里已做回退（`$PSScriptRoot` 找不到 gates.py 时用 `%USERPROFILE%\.agents\skills\baize\evals\scripts\`）；新增 judge 脚本要照此办理。
+报告在 `<技能目录>-workspace/iteration-N/`。回归只在**开发仓库**跑（安装副本不含 evals）：`cd ~/www/baize-skill && skill-up run evals/eval.yaml`。注意：skill-up 会把 judge 脚本拷到临时目录执行，.ps1 里已做回退（`$PSScriptRoot` 找不到 gates.py 时用 `%BAIZE_REPO%\evals\scripts\`，未设则 `~\www\baize-skill`）；新增 judge 脚本要照此办理。

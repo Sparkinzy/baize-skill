@@ -29,11 +29,21 @@
 npx skills add https://github.com/Sparkinzy/baize-skill            # 仓库只有这一个 skill，直接装
 npx skills add https://github.com/Sparkinzy/baize-skill --skill baize -g -y   # 指定 skill、装到用户级（~/.agents/skills/baize 等）、免确认
 npx skills add https://github.com/Sparkinzy/baize-skill --list      # 只看有哪些 skill
+npx skills update baize                                             # 升级到仓库最新
 ```
 
-[skills CLI](https://github.com/vercel-labs/skills) 会自动探测本机装了哪些 agent，把 skill 装到各自的 `skills/` 目录（项目级 `./.agents/skills/baize`，`-g` 用户级 `~/.agents/skills/baize`），并写 `skills-lock.json` 锁定 commit。装入的是文件副本，不是 git 仓库。
+[skills CLI](https://github.com/vercel-labs/skills) 会自动探测本机装了哪些 agent，把 skill 装到各自的 `skills/` 目录（项目级 `./.agents/skills/baize`，`-g` 用户级 `~/.agents/skills/baize`），并写 `skills-lock.json` 锁定 commit。装入的是 `skills/baize/` 这一份文件副本（SKILL.md + assets，不含 evals/tools），不是 git 仓库。
 
-**维护者**（要改母本并 push）：`git clone git@github.com:Sparkinzy/baize-skill.git ~/.agents/skills/baize`，再 `python ~/.agents/skills/baize/tools/sync_baize.py` 给 `.claude` / `.codex` / `.codebuddy` 建 junction（指向母本，零副本）。同一台机器上别对 baize 再跑 `npx skills add -g`，会和这份 clone 撞目录。`.gitattributes` 强制 LF——版本锚靠文件 sha256，不要改行尾。
+**按客户端**：
+
+| 客户端 | 怎么装 |
+|---|---|
+| Claude Code / Codex / CodeBuddy / Trae | `npx skills add Sparkinzy/baize-skill -g -a claude-code -a codex -a codebuddy -a trae -y`；Claude Code 也可 `/plugin marketplace add Sparkinzy/baize-skill` |
+| DeepSeek Harness (dsh) | 装到 `~/.agents/skills`（上面 `-a codex` 的全局路径）即被 dsh 的 skills 根目录表覆盖 |
+| 千问办公 / QwenWork | 同上，它读 `~/.agents/skills` |
+| WorkBuddy | skills CLI 不认，它只读 `~/.workbuddy/skills`：`python ~/www/baize-skill/tools/sync_baize.py --link-clients` 建 junction 指向安装副本 |
+
+**维护者**（要改仓库并 push）：开发仓库放 `~/www/baize-skill`（`git clone git@github.com:Sparkinzy/baize-skill.git ~/www/baize-skill`），**不要**clone 到 `~/.agents/skills/baize`——那是 npx 的安装位置，会撞目录。布局仿 agent-browser：`skills/baize/` 是 skill，根放 `tools/`、`evals/`、`.claude-plugin/`；`python tools/sync_baize.py --from-project` 把项目 `.workbench` 的工具同步进 `skills/baize/assets`，不带参数同步 fixture 并核对 sha8。`.gitattributes` 强制 LF——版本锚靠文件 sha256，不要改行尾。
 
 ## 给项目初始化
 
@@ -101,7 +111,7 @@ python <项目>/.workbench/wb.py audit --fix  # 只修一项：去掉卡 JSON �
 
 ## 修订流程
 
-母本 `assets/` 为版本真源，项目 `.workbench/` 为生效真源。改母本与改工作区协议走同一流程：施工单 → ≥2 份带实测对抗评审 → `VERIFY.md` → `accepted/` → `python tools/sync_baize.py --from-project`（在项目树内运行）→ `git commit && git push`。
+开发仓库 `skills/baize/assets/` 为版本真源，项目 `.workbench/` 为生效真源。改仓库与改工作区协议走同一流程：施工单 → ≥2 份带实测对抗评审 → `VERIFY.md` → `accepted/` → `python tools/sync_baize.py --from-project`（在开发仓库运行，默认取兄弟目录 `video-work/.workbench`）→ `git commit && git push` → 使用方 `npx skills update baize`。
 
 ## 回归评测（可选，需本机装有 skill-up）
 
@@ -112,6 +122,6 @@ skill-up run evals/eval-agent.yaml    # 真引擎行为评测
 
 ## 陷阱
 
-- 母本 `assets/wb.py` 只用于 `init`；心跳一律用项目本地 `.workbench/wb.py`，否则数据会写进 skill 目录。
+- `assets/wb.py` 只用于 `init`；心跳一律用项目本地 `.workbench/wb.py`，否则数据会写进 skill 目录。baize 自己的开发/测试在 `~/www/baize-skill/.workbench/` 登记，不写别的项目名册。
 - 不要把运行数据（agents/events/notes）提交进 skill 仓库（`.gitignore` 已挡）。
 - 多客户端共用一个项目目录时 id 必须各自唯一，不借别人的 id。

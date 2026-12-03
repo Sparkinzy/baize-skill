@@ -1,31 +1,47 @@
-"""白泽母本→客户端同步：客户端目录用 junction/symlink 指向母本（零副本零漂移）；fixture 保留副本（评测沙箱需自包含）。
-用法：python tools/sync_baize.py [--replace]  --replace 仅提示不删（删除走宿主回收站流程）。"""
+"""白泽母本同步（维护者用）。布局：skills/baize/ 是 skill（npx 装的就是它），仓库根放开发物。
+
+默认            开发仓库 skills/baize → evals fixture（副本，评测沙箱自包含），并打印 sha8 核对
+--from-project  项目 .workbench 的工具文件 → 开发仓库 skills/baize/assets（默认取兄弟目录 video-work/.workbench，可跟路径）
+--link-clients  给 skills CLI 不认的客户端建 junction → 安装副本 ~/.agents/skills/baize（npx 装出来的那份，不是开发仓库）
+
+用法：python tools/sync_baize.py [--from-project [路径]] [--link-clients]
+"""
 import hashlib, pathlib, shutil, subprocess, sys
-MASTER = pathlib.Path.home() / ".agents" / "skills" / "baize"
-CLIENTS = [pathlib.Path.home() / p / "skills" / "baize" for p in (".claude", ".codex", ".codebuddy")]
-FIXTURE = MASTER / "evals" / "fixtures" / "cb-skills" / ".codebuddy" / "skills" / "baize"
+REPO = pathlib.Path(__file__).resolve().parent.parent
+SKILL = REPO / "skills" / "baize"
+ASSETS = SKILL / "assets"
+FIXTURE = REPO / "evals" / "fixtures" / "cb-skills" / ".codebuddy" / "skills" / "baize"
+INSTALLED = pathlib.Path.home() / ".agents" / "skills" / "baize"  # `npx skills add -g -a codex` 的全局路径
+CLIENTS = {"workbuddy": pathlib.Path.home() / ".workbuddy" / "skills" / "baize"}  # skills CLI 不认、只读自有目录的客户端
+FILES = ("wb.py", "PROTOCOL.md", "desk.py", "desk.html", "watchdog.py")
 sha8 = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()[:8]
-if "--from-project" in sys.argv:
-    proj = pathlib.Path(__file__).resolve().parent.parent / ".workbench"
-    for name in ("wb.py", "PROTOCOL.md", "desk.py", "desk.html", "watchdog.py"):
-        dst = MASTER / "assets" / name
-        old = sha8(dst) if dst.exists() else "--------"
-        shutil.copy(proj / name, dst)
-        print(f"project {name} {sha8(proj / name)} -> master {old}")
-    print("project -> master synced")
-    hooks_dst = MASTER / "assets" / "hooks"; hooks_dst.mkdir(exist_ok=True)
+args = sys.argv[1:]
+
+if "--from-project" in args:
+    i = args.index("--from-project")
+    proj = pathlib.Path(args[i + 1]) if len(args) > i + 1 and not args[i + 1].startswith("--") else REPO.parent / "video-work" / ".workbench"
+    for name in FILES:
+        dst = ASSETS / name; old = sha8(dst) if dst.exists() else "--------"
+        shutil.copy(proj / name, dst); print(f"project {name} {sha8(proj / name)} -> repo {old}")
+    (ASSETS / "hooks").mkdir(exist_ok=True)
     for f in (proj / "hooks").glob("*.py"):
-        old = sha8(hooks_dst / f.name) if (hooks_dst / f.name).exists() else "--------"
-        shutil.copy(f, hooks_dst / f.name); print(f"project hooks/{f.name} {sha8(f)} -> master {old}")
-for c in CLIENTS:
-    if c.is_symlink() or c.is_junction():
-        print(f"{c.parent.parent.name}: link ok -> {c.resolve()}")
-    elif c.exists():
-        print(f"{c.parent.parent.name}: 是副本不是链接！请走回收站删除后重跑本脚本建 junction")
-    else:
-        subprocess.run(["cmd", "/c", "mklink", "/J", str(c), str(MASTER)], check=True, capture_output=True)
-        print(f"{c.parent.parent.name}: junction created")
-shutil.copy(MASTER / "SKILL.md", FIXTURE / "SKILL.md")
-shutil.copytree(MASTER / "assets", FIXTURE / "assets", dirs_exist_ok=True)
-print("fixture wb sha8:", sha8(MASTER / "assets" / "wb.py"), sha8(FIXTURE / "assets" / "wb.py"),
-      "| match:", sha8(MASTER / "assets" / "wb.py") == sha8(FIXTURE / "assets" / "wb.py"))
+        dst = ASSETS / "hooks" / f.name; old = sha8(dst) if dst.exists() else "--------"
+        shutil.copy(f, dst); print(f"project hooks/{f.name} {sha8(f)} -> repo {old}")
+    print(f"project -> repo synced ({proj})")
+
+if "--link-clients" in args:
+    if not (INSTALLED / "SKILL.md").exists(): sys.exit(f"安装副本不存在：{INSTALLED}；先 npx skills add Sparkinzy/baize-skill -g -a codex")
+    for name, c in CLIENTS.items():
+        if c.is_symlink() or c.is_junction(): print(f"{name}: link ok -> {c.resolve()}")
+        elif c.exists(): sys.exit(f"{name}: {c} 已存在且不是链接，不覆盖；要换先走回收站")
+        else:
+            c.parent.mkdir(parents=True, exist_ok=True)
+            subprocess.run(["cmd", "/c", "mklink", "/J", str(c), str(INSTALLED)], check=True, capture_output=True)
+            print(f"{name}: junction created -> {INSTALLED}")
+
+shutil.copy(SKILL / "SKILL.md", FIXTURE / "SKILL.md")
+if (SKILL / ".skill-metadata.yaml").exists(): shutil.copy(SKILL / ".skill-metadata.yaml", FIXTURE / ".skill-metadata.yaml")
+shutil.copytree(ASSETS, FIXTURE / "assets", dirs_exist_ok=True)
+a, b = sha8(ASSETS / "wb.py"), sha8(FIXTURE / "assets" / "wb.py")
+print(f"fixture wb sha8: {a} {b} | match: {a == b}")
+sys.exit(0 if a == b else 1)

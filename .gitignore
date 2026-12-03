@@ -1,27 +1,30 @@
+# baize 自己的工作区（名册/事件/单子/评审，运行数据不进仓库）
+.workbench/
+
 # Python 字节码
 __pycache__/
 *.pyc
 
-# 运行数据：直接运行 assets/wb.py 时 ROOT=assets/，会在此落 agents/ notes/ events.jsonl *.lock
-assets/agents/
-assets/notes/
-assets/events.jsonl
-assets/source.json
-assets/*.lock
+# 运行数据：直接运行 skills/baize/assets/wb.py 时 ROOT=assets/，会在此落 agents/ notes/ events.jsonl *.lock
+skills/baize/assets/agents/
+skills/baize/assets/notes/
+skills/baize/assets/events.jsonl
+skills/baize/assets/source.json
+skills/baize/assets/*.lock
 
 # 直接运行 assets/desk.py 会落 desk.port / desk.pid；assets/watchdog.py 会落 watchdog.pid / watchdog.log
-assets/desk.port
-assets/desk.pid
-assets/watchdog.pid
-assets/watchdog.log*
+skills/baize/assets/desk.port
+skills/baize/assets/desk.pid
+skills/baize/assets/watchdog.pid
+skills/baize/assets/watchdog.log*
 # 直接运行 assets/wb.py hooks / stop_guard.py 会落 hooks/*.json 与 stopguard/
-assets/hooks/*.json
-assets/stopguard/
-assets/.workbench/
+skills/baize/assets/hooks/*.json
+skills/baize/assets/stopguard/
+skills/baize/assets/.workbench/
 
 # assets/plans 只分发模板（wb.py init 只拷 模板-*.md）
-assets/plans/*
-!assets/plans/模板-*.md
+skills/baize/assets/plans/*
+!skills/baize/assets/plans/模板-*.md
 
 # skill-up 运行产物与技能打包产物
 .skill-up*

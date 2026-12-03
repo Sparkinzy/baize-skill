@@ -30,7 +30,7 @@
 
 **events 轮转**：`events.jsonl` >5MB 时整卷改名 `events-<时间戳>.jsonl` 归档（保留不删）再新建；台子与 audit 只读当前卷，历史查归档。阈值是工程默认，改它先换单。
 
-**PROJECT.md 不得抵触本文件**（冲突以 PROTOCOL 为准）。**init 源丢失恢复**：母本在 `~/.agents/skills/baize/assets/`，`python tools/sync_baize.py` 校验链接；工作区 `.workbench` 损坏用母本 `wb.py init <目录> --force` 重建工具（agents/events/notes 数据不在母本，靠 git 恢复）。**半写容错**：events 尾行损坏时读端逐行跳过（desk/monitor 实测不崩）；agents 靠原子写不产生半写。
+**PROJECT.md 不得抵触本文件**（冲突以 PROTOCOL 为准）。**init 源丢失恢复**：安装副本在 `~/.agents/skills/baize/`（`npx skills add Sparkinzy/baize-skill -g -a codex`，升级用 `npx skills update baize`），开发仓库在 `~/www/baize-skill/skills/baize/`（维护者 `python tools/sync_baize.py --from-project` 把工作区工具同步进去再 push）；工作区 `.workbench` 损坏用任一份的 `wb.py init <目录> --force` 重建工具（agents/events/notes 数据不在母本，靠 git 恢复）。**半写容错**：events 尾行损坏时读端逐行跳过（desk/monitor 实测不崩）；agents 靠原子写不产生半写。
 
 **部署形态与定源**：skill 母本 `~/.agents/skills/baize/`（`SKILL.md` + `assets/`）只负责版本与分发，不是工作区，不写心跳、不纳入 audit。**母本为版本真源，工作区为生效真源**：agent 的执行、验收与审计以项目 `.workbench/` 实际文件为准，并以 `wb.py version` / `source.json` 的版本锚双登记；两边漂移时先比对哈希并显式升级，不让母本暗中改变工作区行为。**母本修订纳入同一评审流程**：无论改工作区协议还是母本 `assets/`、`SKILL.md`，都走施工单 → ≥2 份带实测对抗评审 → `VERIFY.md` → `accepted/` → 同步母本；禁止只改母本绕过施工与评审记录。
 
