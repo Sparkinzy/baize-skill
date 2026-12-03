@@ -2,7 +2,7 @@
 
 > 万物有名，有名则可见。让同一工作区里所有客户端（千问办公 / WorkBuddy / Codex / Claude Code / DeepSeek Harness / 其他）的 agent 把"我是谁、在做什么、做到哪、下一步、卡在什么、结论"写进本地结构化文件，人只看台子，不翻对话。
 
-- 母本 wb.py **v2.2**（门禁电池 29 断言 + 真引擎行为评测通过；audit / Stop 守卫 20 项实测）
+- wb.py **v2.2**（门禁电池 29 断言 + 真引擎行为评测通过；audit / Stop 守卫 20 项实测）
 - 白泽图 PROTOCOL **v3.0**
 - 纯 stdlib，零依赖
 
@@ -41,9 +41,9 @@ npx skills update baize                                             # 升级到�
 | Claude Code / Codex / CodeBuddy / Trae | `npx skills add Sparkinzy/baize-skill -g -a claude-code -a codex -a codebuddy -a trae -y`；Claude Code 也可 `/plugin marketplace add Sparkinzy/baize-skill` |
 | DeepSeek Harness (dsh) | 装到 `~/.agents/skills`（上面 `-a codex` 的全局路径）即被 dsh 的 skills 根目录表覆盖 |
 | 千问办公 / QwenWork | 同上，它读 `~/.agents/skills` |
-| WorkBuddy | skills CLI 不认，它只读 `~/.workbuddy/skills`：`python ~/www/baize-skill/tools/sync_baize.py --link-clients` 建 junction 指向安装副本 |
+| WorkBuddy | skills CLI 不认，它只读 `~/.workbuddy/skills`：`cmd /c mklink /J "%USERPROFILE%\.workbuddy\skills\baize" "%USERPROFILE%\.agents\skills\baize"`（已实测 WorkBuddy 按目录扫描加载，不依赖它的 skill store；`npx skills remove` 不会清这条 junction，会悬空） |
 
-**维护者**（要改仓库并 push）：开发仓库放 `~/www/baize-skill`（`git clone git@github.com:Sparkinzy/baize-skill.git ~/www/baize-skill`），**不要**clone 到 `~/.agents/skills/baize`——那是 npx 的安装位置，会撞目录。布局仿 agent-browser：`skills/baize/` 是 skill，根放 `tools/`、`evals/`、`.claude-plugin/`；`python tools/sync_baize.py --from-project` 把项目 `.workbench` 的工具同步进 `skills/baize/assets`，不带参数同步 fixture 并核对 sha8。`.gitattributes` 强制 LF——版本锚靠文件 sha256，不要改行尾。
+**维护者**（要改仓库并 push）：开发仓库放 `~/www/baize-skill`（`git clone git@github.com:Sparkinzy/baize-skill.git ~/www/baize-skill`，然后 `python skills/baize/assets/wb.py init .` 给仓库自己建 `.workbench/`——baize 的开发/测试心跳写这里，已 gitignore），**不要**clone 到 `~/.agents/skills/baize`——那是 npx 的安装位置，会撞目录。布局仿 agent-browser：`skills/baize/` 是 skill，根放 `tools/`、`evals/`、`.claude-plugin/`；`python tools/sync_baize.py --from-project` 把项目 `.workbench` 的工具同步进 `skills/baize/assets`，不带参数同步 fixture 并核对 sha8。`.gitattributes` 强制 LF——版本锚靠文件 sha256，不要改行尾。
 
 ## 给项目初始化
 
@@ -118,7 +118,10 @@ python <项目>/.workbench/wb.py audit --fix  # 只修一项：去掉卡 JSON �
 ```bash
 skill-up run evals/eval.yaml          # 门禁电池：生命周期 / 笔记与单子 / 并发
 skill-up run evals/eval-agent.yaml    # 真引擎行为评测
+python evals/scripts/gates.py lifecycle   # 不装 skill-up 也能直接跑某一组（lifecycle / note-plan / concurrency）
 ```
+
+只在开发仓库跑（安装副本不含 evals）。judge 脚本被 skill-up 拷到临时目录时找不到 `gates.py`，回退用环境变量 `BAIZE_REPO` 指向仓库（未设则 `~\www\baize-skill`）；仓库不在默认位置就 `set BAIZE_REPO=<仓库路径>`。
 
 ## 陷阱
 

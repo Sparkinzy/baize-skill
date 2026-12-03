@@ -21,7 +21,7 @@ metadata:
 
 万物有名，有名则可见。让同一工作区里所有客户端的 agent 把"我是谁、在做什么、做到哪、下一步、卡在什么、结论"写进本地结构化文件，人只看台子，不翻对话。
 
-## 结构（母本 / 实例分离）
+## 结构（仓库 / 安装副本 / 实例）
 
 ```
 安装副本（npx skills add 装入，无 .git）           开发仓库 git@github.com:Sparkinzy/baize-skill.git
@@ -41,11 +41,11 @@ metadata:
 ├── agents/ events.jsonl notes/ plans/ review/ stopguard/（运行数据）
 ```
 
-**铁律：assets 里的 wb.py 只用于 `init`。心跳一律用项目本地 `.workbench/wb.py`**——用母本写心跳会把数据写进 skill 目录。baize 自己的开发/测试也在它的工作区 `~/www/baize-skill/.workbench/` 登记心跳，不写别的项目名册。
+**铁律：assets 里的 wb.py 只用于 `init`。心跳一律用项目本地 `.workbench/wb.py`**——用 assets 里的 wb.py 写心跳会把数据写进 skill 目录。baize 自己的开发/测试也在它的工作区 `~/www/baize-skill/.workbench/` 登记心跳，不写别的项目名册。
 
 **定源与修订**：开发仓库 `skills/baize/assets/` 为**版本真源**，项目 `.workbench/` 为**生效真源**。agent 执行、验收、审计只以项目副本为准，并用 `wb.py version` / `source.json` 登记版本锚；安装副本不直接驱动工作区运行。开发仓库或本文件的修订纳入**同一评审流程**：施工单 → ≥2 份带实测对抗评审 → `VERIFY.md` → `accepted/` → 同步开发仓库并 push，禁止只改仓库不留记录。
 
-**安装与维护分离**：使用方 `npx skills add Sparkinzy/baize-skill -g -a codex -a claude-code -a codebuddy -a trae`（装入文件副本到各客户端目录；`-a codex` 的全局路径就是 `~/.agents/skills/`，dsh 与千问办公也从这里读），升级 `npx skills update baize`。skills CLI 不认的客户端（WorkBuddy）用 `python ~/www/baize-skill/tools/sync_baize.py --link-clients` 建 junction 指向安装副本。**不要把开发仓库 clone 到 `~/.agents/skills/baize`**——会和 npx 安装撞目录；本机这份开发仓库在 `~/www/baize-skill`（`.gitattributes` 强制 LF 以保 sha8 版本锚）。评审记录（`review/`、`plans/`）留在各工作区 `.workbench/`，不随仓库分发。
+**安装与维护分离**：使用方 `npx skills add Sparkinzy/baize-skill -g -a codex -a claude-code -a codebuddy -a trae`（装入文件副本到各客户端目录；`-a codex` 的全局路径就是 `~/.agents/skills/`，dsh 与千问办公也从这里读），升级 `npx skills update baize`。skills CLI 不认的客户端（WorkBuddy 只读 `~/.workbuddy/skills`）手动建 junction：`cmd /c mklink /J "%USERPROFILE%\.workbuddy\skills\baize" "%USERPROFILE%\.agents\skills\baize"`（`npx skills remove` 不会清它，会悬空）。**不要把开发仓库 clone 到 `~/.agents/skills/baize`**——会和 npx 安装撞目录；本机这份开发仓库在 `~/www/baize-skill`（`.gitattributes` 强制 LF 以保 sha8 版本锚）。评审记录（`review/`、`plans/`）留在各工作区 `.workbench/`，不随仓库分发。
 
 ## 流程 A · 给项目初始化白泽
 
@@ -79,7 +79,7 @@ $WB done --id … --token <token> --summary "<数字+对象+路径>" --artifacts
 
 - 先验证、后施工、最后测试：想法没证实开验证单（假设+判据，不写测试）；证实后开施工单（依据+每步验收命令）；测试只对验证过的行为写。
 - 退出码 ≠0 = 没写。2=内容校验不过，3=身份/生命周期不允许；先看报错，别盲目重试。
-- 协议全文与门禁细节以项目内 PROTOCOL.md 为准（母本与实例可能有版本差，升级用流程 A 的 --force）。
+- 协议全文与门禁细节以项目内 PROTOCOL.md 为准（仓库与实例可能有版本差，升级用流程 A 的 --force）。
 
 ## 流程 C · 看实况
 
@@ -114,7 +114,7 @@ python <项目>/.workbench/wb.py hooks --client workbuddy|dsh|claude-code   # �
 - Windows gbk 控制台打印 ✓ 会崩：命令前设 `PYTHONIOENCODING=utf-8`（或 `chcp 65001`）。
 - 读 JSON 用 `utf-8-sig`（PowerShell 写出的文件带 BOM）。
 - 传参值内不要出现 `" $ ` %`；长值走文件。
-- 不要把 PROJECT.md 放进 skill 母本分发；不要把运行数据（agents/notes/events）提交进 skill。
+- 不要把 PROJECT.md 放进 skill 分发；不要把运行数据（agents/notes/events）提交进 skill。
 - 多客户端共用一个项目目录时，id 必须各自唯一（`<client>-<role>-<短名>`），不借别人的 id。
 
 ## 验证
@@ -137,4 +137,4 @@ skill-up run evals/eval.yaml        # 3 组门禁：生命周期 / 笔记与单�
 skill-up run evals/eval-agent.yaml
 ```
 
-报告在 `<技能目录>-workspace/iteration-N/`。回归只在**开发仓库**跑（安装副本不含 evals）：`cd ~/www/baize-skill && skill-up run evals/eval.yaml`。注意：skill-up 会把 judge 脚本拷到临时目录执行，.ps1 里已做回退（`$PSScriptRoot` 找不到 gates.py 时用 `%BAIZE_REPO%\evals\scripts\`，未设则 `~\www\baize-skill`）；新增 judge 脚本要照此办理。
+报告在 `<技能目录>-workspace/iteration-N/`。回归只在**开发仓库**跑（安装副本不含 evals）：`cd ~/www/baize-skill && skill-up run evals/eval.yaml`。注意：skill-up 会把 judge 脚本拷到临时目录执行，.ps1 里已做回退（找不到 gates.py 时用环境变量 `BAIZE_REPO` 指向仓库，见 README「回归评测」）；新增 judge 脚本要照此办理。

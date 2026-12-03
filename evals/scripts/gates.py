@@ -5,7 +5,7 @@ import json, os, re, shutil, subprocess, sys, tempfile, pathlib, concurrent.futu
 
 GROUP = sys.argv[1] if len(sys.argv) > 1 else "lifecycle"
 HERE = pathlib.Path(__file__).resolve().parent
-WB_SRC = HERE.parents[2] / "skills" / "baize" / "assets" / "wb.py"  # 开发仓库布局：skills/baize/ 才是 skill
+WB_SRC = HERE.parents[1] / "skills" / "baize" / "assets" / "wb.py"  # HERE=evals/scripts，parents[1]=仓库根；skills/baize/ 才是 skill
 PY = sys.executable
 results = []
 
