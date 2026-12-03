@@ -2,15 +2,16 @@
 
 > 万物有名，有名则可见。让同一工作区里所有客户端（千问办公 / WorkBuddy / Codex / Claude Code / DeepSeek Harness / 其他）的 agent 把"我是谁、在做什么、做到哪、下一步、卡在什么、结论"写进本地结构化文件，人只看台子，不翻对话。
 
-- 母本 wb.py **v2.1**（门禁电池 29 断言 + 真引擎行为评测通过）
-- 白泽图 PROTOCOL **v2.8**
+- 母本 wb.py **v2.2**（门禁电池 29 断言 + 真引擎行为评测通过；audit / Stop 守卫 20 项实测）
+- 白泽图 PROTOCOL **v3.0**
 - 纯 stdlib，零依赖
 
 ## 是什么
 
 ```
 <项目>/.workbench/                 init 生成，数据在这
-├── wb.py        白泽印：唯一写入工具（start/update/note/step/done/stop/rotate/claim/init）
+├── wb.py        白泽印：唯一写入工具（start/update/note/step/done/stop/rotate/claim/init/audit/hooks）
+├── hooks/       session_start.py 自动登记 · stop_guard.py 收尾守卫（wb.py hooks --client 装进客户端）
 ├── PROTOCOL.md  白泽图：协议全文（状态语义、门禁、工作流、各客户端接入）
 ├── desk.py      便携只读台（HTTP，stdlib）  desk.html 台子页面  desk.port 本工作区端口
 ├── plans/       验证单 / 施工单（模板常驻）
@@ -78,9 +79,25 @@ python <项目>/.workbench/watchdog.py --uninstall
 
 每个工作区一个看门狗，各管自己的 `desk.port`；单实例（`watchdog.pid` + 命令行核对），日志 `watchdog.log`。`--install` 先建 Windows 计划任务（ONLOGON，要管理员），被拒自动退回启动文件夹快捷方式（仅当前用户，无需管理员）；本次不起进程，下次登录生效。排障：`python <项目>/.workbench/watchdog.py --once --interval 1 --fails 2` 只查一轮。脚本所在工作区与解析出的工作区不一致会直接拒绝——管别的工作区用那个工作区自己的 `watchdog.py`。
 
-## 自动登记（可选）
+## 自动登记 + 收尾守卫（推荐，一条命令）
 
-WorkBuddy（`~/.workbuddy/settings.json` → `hooks.SessionStart`）与 DeepSeek Harness（`hooks-claude-code` 桥接挂 profile `cordis.patch.yml`）都支持 Claude Code 格式的 SessionStart hook，可在会话开始时自动 `wb.py start`。示例脚本与绑定方式记录在各项目 `.workbench/PROJECT.md`，不随本仓库分发。
+```bash
+python <项目>/.workbench/wb.py hooks --client workbuddy     # 写 ~/.workbuddy/settings.json（先备份），装完彻底退出重开
+python <项目>/.workbench/wb.py hooks --client claude-code   # 写项目 .claude/settings.json
+python <项目>/.workbench/wb.py hooks --client dsh           # 写 .workbench/hooks/dsh-hooks.json，并打印 cordis.patch.yml 片段（不代写用户 profile）
+python <项目>/.workbench/wb.py hooks --client workbuddy --dry-run   # 先看会写什么
+```
+
+两个脚本都按会话 cwd 向上找 `.workbench`，非白泽工作区静默；已有同名脚本的 hook 不重复加。**SessionStart**：自动 `start --id <client>-hook-<sid8>`，id/token 注入会话，agent 首步 `update --task` 补任务。**Stop**：本会话的卡仍 working 就阻止会话结束，把"先 done / blocked / waiting"喂回模型——最多 2 次，第 3 次放行并在 `audit` 里列为"守卫放行"（dsh 桥接没有 `stop_hook_active`，故本地计数）。
+
+## 合规审计
+
+```bash
+python <项目>/.workbench/wb.py audit        # rc 0 干净 / rc 1 有可疑
+python <项目>/.workbench/wb.py audit --fix  # 只修一项：去掉卡 JSON 里的明文 token
+```
+
+逐卡列出：明文token、直写嫌疑（updated_at 晚于最后事件）、重开≥3、force≥2、刷心跳、复用证据、孤儿子卡、单子✓不符、守卫放行。只报不拦；noplan 改代码与证据真伪查不出，靠人抽核。
 
 ## 修订流程
 

@@ -135,6 +135,9 @@ def cmd_init(a):
     for name in ("wb.py", "PROTOCOL.md", "desk.py", "desk.html", "watchdog.py"):
         if (ROOT / name).exists(): (wbdir / name).write_bytes((ROOT / name).read_bytes())
     for tpl in (ROOT / "plans").glob("模板-*.md"): (wbdir / "plans" / tpl.name).write_bytes(tpl.read_bytes())
+    if (ROOT / "hooks").is_dir():
+        (wbdir / "hooks").mkdir(exist_ok=True)
+        for h in (ROOT / "hooks").glob("*.py"): (wbdir / "hooks" / h.name).write_bytes(h.read_bytes())
     snippet = ("## 白泽 · 工作区 Agent 协议（所有客户端必须遵守）\n\n"
                "凡在本目录工作的 agent，开工先读 `.workbench/PROTOCOL.md`，并：\n"
                "1. 登记：`python .workbench/wb.py start --id <client>-<role>-<短名> --task \"<动词+对象+验收>\" --plan <单子.md>`；非开发任务 `--noplan \"<理由>\"`。记下 token=，压缩后 `list --mine <token>` 找回，不要再 start。\n"
@@ -149,7 +152,7 @@ def cmd_init(a):
     if not (tgt / "CLAUDE.md").exists(): (tgt / "CLAUDE.md").write_text("先读 AGENTS.md，再读 .workbench/PROTOCOL.md，按协议登记心跳。\n", encoding="utf-8")
     (wbdir / "source.json").write_text(json.dumps({"master": str(ROOT), "wb_sha8": hashlib.sha256((ROOT / "wb.py").read_bytes()).hexdigest()[:8],
         "proto_sha8": hashlib.sha256((ROOT / "PROTOCOL.md").read_bytes()).hexdigest()[:8] if (ROOT / "PROTOCOL.md").exists() else "", "at": now_iso()}, ensure_ascii=False), encoding="utf-8")
-    print(f"ok init {tgt}\n台子：python {wbdir / 'desk.py'}（无参，端口落 desk.port）")
+    print(f"ok init {tgt}\n台子：python {wbdir / 'desk.py'}（无参，端口落 desk.port）\n自动登记+收尾守卫：python {wbdir / 'wb.py'} hooks --client workbuddy|dsh|claude-code")
 def cmd_list(a):
     rows = []
     for p in sorted(AGENTS.glob("*.json")):
@@ -194,6 +197,99 @@ def children_of(aid):
             if c.get("id", "").startswith(aid + "/"): out.append((c, p))
         except Exception: pass
     return out
+def ts(s):
+    try: return datetime.fromisoformat(s).astimezone(timezone.utc)
+    except Exception: return None
+def num(v):  # 计数类字段只认 int（评审 A1/B1：null/字符串/列表不得让比对崩）
+    return v if isinstance(v, int) and not isinstance(v, bool) else 0
+def cmd_audit(a):  # 合规审计：只报不拦（V3–V9 见 review/2026-12-02-compliance-audit.md）
+    evs, first_ev = {}, None
+    if EVENTS.exists():
+        for ln in EVENTS.read_text(encoding="utf-8-sig", errors="replace").split("\n"):  # 不用 splitlines：U+2028 会拆坏行（评审 A5）
+            try: r = json.loads(ln)
+            except ValueError: continue
+            if not isinstance(r, dict) or not isinstance(r.get("t"), str): continue
+            if isinstance(r.get("id"), str): evs[r["id"]] = r["t"]
+            first_ev = min(first_ev or r["t"], r["t"])
+    found = 0
+    for p in sorted(AGENTS.glob("*.json")):
+        try: d = json.loads(p.read_text(encoding="utf-8-sig"))
+        except ValueError: print(f"{p.stem:34} 坏文件    JSON 解析失败"); found += 1; continue
+        if not isinstance(d, dict): print(f"{p.stem:34} 坏文件    顶层不是对象"); found += 1; continue
+        aid = str(d.get("id", p.stem)); issues = []
+        try:
+            if "token" in d and isinstance(d.get("id"), str):
+                if a.fix:  # 原样重写本文件：不走 load()（它会用明文覆盖 token_hash，评审 A3）、不按 id 找文件（评审 A2）
+                    lk = lock(p.with_name(p.stem + ".lock"))
+                    try:
+                        tok = d.pop("token")
+                        if not d.get("token_hash") and isinstance(tok, str): d["token_hash"] = hashlib.sha256(tok.encode()).hexdigest()  # 旧卡迁移
+                        save(p, d); event(d, "audit_fix", field="token")
+                    finally: os.close(lk)
+                    print(f"{aid:34} 已修      去掉明文 token")
+                else: issues.append(("明文token", "卡 JSON 含 token 字段（§12）"))
+            upd = ts(d.get("updated_at", ""))
+            if upd and first_ev and evs.get(aid):
+                gap = (upd - ts(evs[aid])).total_seconds()
+                if gap >= 2: issues.append(("直写嫌疑", f"updated_at 比最后事件晚 {gap:.0f}s（绕过 wb.py？）"))
+            elif upd and first_ev and aid not in evs and upd > ts(first_ev): issues.append(("直写嫌疑", "本卷 events 无此卡任何事件"))
+            if isinstance(d.get("history"), list) and len(d["history"]) >= 3: issues.append(("重开≥3", f"history={len(d['history'])}"))
+            if num(d.get("force_count")) >= 2: issues.append(("force≥2", f"force_count={d['force_count']}"))
+            if num(d.get("beats")) >= 3: issues.append(("刷心跳", f"beats={d['beats']}"))
+            if d.get("touch_suspect"): issues.append(("复用证据", "step evidence 哈希重复"))
+            par = d.get("parent")
+            if d.get("status") != "done" and isinstance(par, str):  # 看 parent 字段，不看 id 前缀（评审 A6：claim/resume 后前缀≠父）
+                try: pd = json.loads((AGENTS / f"{par.replace('/', '__')}.json").read_text(encoding="utf-8-sig"))
+                except (OSError, ValueError): pd = {}
+                if isinstance(pd, dict) and pd.get("status") == "done": issues.append(("孤儿子卡", f"父 {par} 已 done，子仍 {d.get('status')}"))
+            pl = d.get("plan")
+            if isinstance(pl, dict) and isinstance(pl.get("path"), str) and isinstance(pl.get("done"), list) and (ROOT.parent / pl["path"]).exists():
+                marks = {int(n) for n in re.findall(r"^- \d{2}:\d{2} S(\d+) ✓", (ROOT.parent / pl["path"]).read_text(encoding="utf-8-sig"), re.M)}
+                if marks != set(pl["done"]): issues.append(("单子✓不符", f"文件 ✓{sorted(marks)} vs 记录 {sorted(pl['done'])}"))
+        except Exception as e: issues.append(("坏数据", f"字段类型异常，跳过剩余检查（{type(e).__name__}）"))
+        for code, detail in issues: print(f"{aid:34} {code:8} {detail}"); found += 1
+    for f in sorted((ROOT / "stopguard").glob("*.json")) if (ROOT / "stopguard").is_dir() else []:
+        try:
+            if json.loads(f.read_text(encoding="utf-8-sig")).get("gave_up"): print(f"{f.stem:34} 守卫放行  Stop 守卫放行后会话已结束，卡可能仍未收尾"); found += 1
+        except (OSError, ValueError, AttributeError): pass
+    print(f"audit {ROOT.parent.name}：{found} 条可疑" if found else f"audit {ROOT.parent.name}：干净"); sys.exit(1 if found else 0)
+def cmd_hooks(a):  # 装客户端 hook：SessionStart 自动登记 + Stop 收尾守卫（幂等，先备份）
+    hooks = ROOT / "hooks"
+    if not (hooks / "stop_guard.py").exists(): die(f"缺 {hooks}/stop_guard.py（母本升级后 wb.py init --force 分发）")
+    py = getattr(sys, "_base_executable", None) or sys.executable  # venv 里装也指向基础解释器（评审 B8）
+    py = py.replace("\\", "/")
+    mk = lambda name: f'"{py}" "{(hooks / name).as_posix()}" {a.client}'
+    start, stop = mk("session_start.py"), mk("stop_guard.py")
+    def group(cmd): return {"matcher": "", "hooks": [{"type": "command", "command": cmd, "timeout": 20}]}
+    def read_cfg(f):
+        if not f.exists(): return {}
+        try: cfg = json.loads(f.read_text(encoding="utf-8-sig"))
+        except ValueError: die(f"{f} 不是合法 JSON，不代写；手动把下面两段加进去或先修好它（--dry-run 看内容）")
+        if not isinstance(cfg, dict) or not isinstance(cfg.get("hooks", {}), dict) or any(not isinstance(v, list) for v in cfg.get("hooks", {}).values()) or any(not isinstance(h, dict) for g in cfg.get("hooks", {}).values() for h in g):
+            die(f"{f} 的 hooks 结构不是 Claude Code 格式（对象→事件→列表），不代写；先用 --dry-run 看要加的命令再手动合并")
+        return cfg
+    def patch(cfg):  # 已有同名脚本的 hook 不重复加（脚本按 cwd 自判工作区，别的工作区装的也能用）
+        for ev, cmd in (("SessionStart", start), ("Stop", stop)):
+            lst = cfg.setdefault("hooks", {}).setdefault(ev, [])
+            if not any(cmd.rsplit("/", 1)[-1].split('"')[0] in h.get("command", "") for g in lst for h in g.get("hooks", [])): lst.append(group(cmd))
+        return cfg
+    def backup(f):
+        bak = f.with_name(f.name + ".bak-" + datetime.now().strftime("%Y%m%d-%H%M%S")); bak.write_bytes(f.read_bytes()); print(f"备份 {bak}")
+    if a.client == "dsh":  # 进程级只认一个 configPath；用户层 cordis.patch.yml 不代写，只给片段
+        out = hooks / "dsh-hooks.json"; cfg = read_cfg(out); new = patch(json.loads(json.dumps(cfg)))
+        if new == cfg: print(f"已是最新：{out}"); return
+        if a.dry_run: print(f"将写 {out}（SessionStart + Stop）" + ("（先备份 .bak-<ts>）" if out.exists() else "")); return
+        if out.exists(): backup(out)
+        out.write_text(json.dumps(new, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"ok hooks dsh → {out}\n挂进 ~/.dsh/profiles/web/cordis.patch.yml 的 insert 列表（脚本按 cwd 找工作区，任一项目的这份都服务全部项目）：\n"
+              f"    - id: baize-hooks\n      name: '@deepseek-ai/dsh-hooks-claude-code'\n      config:\n        configPath: {out.as_posix()}"); return
+    tgt = Path.home() / ".workbuddy" / "settings.json" if a.client == "workbuddy" else ROOT.parent / ".claude" / "settings.json"
+    cfg = read_cfg(tgt); new = patch(json.loads(json.dumps(cfg)))
+    if new == cfg: print(f"已是最新：{tgt}"); return
+    if a.dry_run: print(f"将写 {tgt}" + ("（先备份 .bak-<ts>）" if tgt.exists() else "") + f"\n+ hooks.SessionStart {start}\n+ hooks.Stop {stop}"); return
+    if tgt.exists(): backup(tgt)
+    tgt.parent.mkdir(parents=True, exist_ok=True); atomic_write(tgt, json.dumps(new, ensure_ascii=False, indent=2))
+    print(f"ok hooks {a.client} → {tgt}（配置启动时快照：彻底退出客户端再开）")
 def cmd_main(a):
     p0 = AGENTS / f"{a.id.replace('/', '__')}.json"
     lk = lock(p0.with_name(p0.stem + ".lock"))  # 同 id 写串行化（并发实测丢事件修复）
@@ -320,6 +416,8 @@ def main():
     n = sub.add_parser("note"); n.add_argument("--id", required=True); n.add_argument("--token")
     for k in ("title", "conclusion", "evidence", "decision", "todo"): n.add_argument(f"--{k}", default=None)
     l = sub.add_parser("list"); l.add_argument("--mine")
+    s = sub.add_parser("audit"); s.add_argument("--fix", action="store_true")
+    s = sub.add_parser("hooks"); s.add_argument("--client", required=True, choices=["workbuddy", "dsh", "claude-code"]); s.add_argument("--dry-run", action="store_true")
     sub.add_parser("version")
     s = sub.add_parser("stop"); s.add_argument("--id", required=True); s.add_argument("--reason"); s.add_argument("--token"); s.add_argument("--force", action="store_true")
     sub.choices["start"].add_argument("--resume")
@@ -331,6 +429,8 @@ def main():
     a = ap.parse_args()
     if a.cmd == "init": return cmd_init(a)
     if a.cmd == "list": return cmd_list(a)
+    if a.cmd == "audit": return cmd_audit(a)
+    if a.cmd == "hooks": return cmd_hooks(a)
     if a.cmd == "version":
         print("proto=2")
         print("wb_sha8=" + hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:8])
@@ -343,7 +443,7 @@ def main():
         if a.force: d["force_count"] = d.get("force_count", 0) + 1
         if not a.reason: die("stop 须 --reason（判死理由）")
         d["status"] = "done"; d["summary"] = f"被判死停止：{a.reason}"; d["aborted"] = "stop"; d["ended_at"] = now_iso()
-        save(p, d); event(d, "stop"); print(f"ok stop {a.id}"); return
+        save(p, d); event(d, "stop", force=bool(a.force)); print(f"ok stop {a.id}"); return
     if a.cmd == "note": return cmd_note(a)
     if a.cmd in ("plan", "step"):
         d, p = load(a.id)

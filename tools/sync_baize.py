@@ -13,6 +13,10 @@ if "--from-project" in sys.argv:
         shutil.copy(proj / name, dst)
         print(f"project {name} {sha8(proj / name)} -> master {old}")
     print("project -> master synced")
+    hooks_dst = MASTER / "assets" / "hooks"; hooks_dst.mkdir(exist_ok=True)
+    for f in (proj / "hooks").glob("*.py"):
+        old = sha8(hooks_dst / f.name) if (hooks_dst / f.name).exists() else "--------"
+        shutil.copy(f, hooks_dst / f.name); print(f"project hooks/{f.name} {sha8(f)} -> master {old}")
 for c in CLIENTS:
     if c.is_symlink() or c.is_junction():
         print(f"{c.parent.parent.name}: link ok -> {c.resolve()}")

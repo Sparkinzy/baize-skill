@@ -11,12 +11,12 @@ argument-hint-zh: 给出要初始化的项目目录，或说明要做什么（�
 user-invocable: true
 metadata:
   title: 白泽
-  version: 2.1.0
+  version: 2.2.0
 ---
 
 # 白泽（Baize）
 
-> 母本工具版本：wb.py v2.1 + PROTOCOL v2.9（2026-12-02；门禁电池 29 断言 + codebuddy 真引擎行为评测实测通过）。第一性原理：只留心跳+单子+证据+并发安全+防冒名；无实测证据的防御机制（selfcheck/--from-file/history 记账）已移除。
+> 母本工具版本：wb.py v2.2 + PROTOCOL v3.0（2026-12-03；门禁电池 29 断言 + codebuddy 真引擎行为评测实测通过；audit/Stop 守卫 20 项实测）。第一性原理：只留心跳+单子+证据+并发安全+防冒名；无实测证据的防御机制（selfcheck/--from-file/history 记账）已移除。
 
 万物有名，有名则可见。让同一工作区里所有客户端的 agent 把"我是谁、在做什么、做到哪、下一步、卡在什么、结论"写进本地结构化文件，人只看台子，不翻对话。
 
@@ -27,15 +27,16 @@ metadata:
 ├── SKILL.md  .skill-metadata.yaml  README.md
 ├── assets/                      ← 镜像 .workbench 工具层
 │   ├── wb.py  PROTOCOL.md  desk.py  desk.html  watchdog.py
+│   ├── hooks/session_start.py  stop_guard.py     ← 客户端 hook 脚本（SessionStart 自动登记 / Stop 收尾守卫）
 │   └── plans/模板-验证单.md  模板-施工单.md
 ├── tools/sync_baize.py          ← 给 .claude/.codex/.codebuddy 建 junction（维护者用）
 └── evals/                       ← skill-up 回归（可选）
 
 <项目>/.workbench/               ← 实例：init 生成，数据在这
-├── wb.py PROTOCOL.md desk.py desk.html watchdog.py plans/（工具副本+模板）
+├── wb.py PROTOCOL.md desk.py desk.html watchdog.py plans/ hooks/（工具副本+模板+hook 脚本）
 ├── PROJECT.md                   ← 项目绑定（可选，手写，不随 init 分发）
-├── hooks/                       ← 客户端 hook 绑定（可选，见 PROJECT.md）
-├── agents/ events.jsonl notes/ plans/ review/（运行数据）
+├── hooks/*-hooks.json           ← `wb.py hooks` 生成的客户端绑定（dsh 用；workbuddy/claude-code 写到客户端自己的配置）
+├── agents/ events.jsonl notes/ plans/ review/ stopguard/（运行数据）
 ```
 
 **铁律：assets 里的 wb.py 只用于 `init`。心跳一律用项目本地 `.workbench/wb.py`**——用母本写心跳会把数据写进 skill 目录。
@@ -55,6 +56,7 @@ python ~/.agents/skills/baize/assets/wb.py init <项目目录>
 - 项目专属绑定（专用面板、业务编排接入）写 `<项目>/.workbench/PROJECT.md`，不写进 PROTOCOL。
 - 验证：`python <项目>/.workbench/wb.py list` rc=0。
 - 告诉用户台子命令：`python <项目>/.workbench/desk.py`（不带 --port）。端口按工作区自动落在 `.workbench/desk.port`（路径哈希 8788–8887，可手改），启动打印的 URL 即台子。**每个工作区端口不同——换工作区先看它的 desk.port，别默认 8788**；端口被占会直接报错退出、绝不叠绑。
+- 用户常用 WorkBuddy / DeepSeek Harness / Claude Code 时，装一次自动登记与收尾守卫：`python <项目>/.workbench/wb.py hooks --client workbuddy|dsh|claude-code`（幂等、先备份；`--dry-run` 先看）。装完 WorkBuddy 要彻底退出重开，dsh 要重启。
 
 ## 流程 B · 在已有 .workbench 的目录开工（任何客户端）
 
@@ -86,6 +88,24 @@ python <项目>/.workbench/watchdog.py --install   # 登录自启常驻看门狗
 ```
 
 只读：全员卡（状态/task/progress/施工单 K/N/next/卡点/多久没动）、事件流、结论笔记。写入仅 `desk.port`（缺省时补）、`desk.pid`、`watchdog.pid`、`watchdog.log`。**台子掉了先 `desk.py --status`；装了 watchdog 会自动拉起，想确认就看 `watchdog.log`。**
+
+## 流程 D · 合规：发现与强制（用户问"agent 不遵守怎么发现 / 怎么让他遵守"）
+
+```bash
+python <项目>/.workbench/wb.py audit            # rc 0 干净 / rc 1 有可疑，逐卡列出；--fix 只去明文 token
+python <项目>/.workbench/wb.py hooks --client workbuddy|dsh|claude-code   # 装 SessionStart 自动登记 + Stop 收尾守卫
+```
+
+四级，缺一级就有盲区（审计全文 `review/2026-12-02-compliance-audit.md`）：
+
+| 级 | 手段 | 灭什么 | 局限 |
+|---|---|---|---|
+| L1 文档 | 项目 `AGENTS.md` Session Startup + PROTOCOL | 读了文档的 agent | 软约束，不读就没发生 |
+| L2 门禁 | wb.py 拒越权写（token / 裸 done / 单未走完 / beat 限速） | 写了但不合规 | 看不见"没写" |
+| L3 hook | SessionStart 自动登记；Stop 守卫把"仍 working"喂回模型 | 从未 start 的会话；start 后静默消失 | 守卫最多阻塞 2 次后放行留痕；dsh 无 `stop_hook_active` |
+| L4 审计 | `wb.py audit`：明文token / 直写嫌疑 / 重开≥3 / force≥2 / 刷心跳 / 复用证据 / 孤儿子卡 / 单子✓不符 / 守卫放行 | 事后可发现 V3–V9 | 只报不拦；noplan 改代码、证据真伪查不出，靠人抽核 |
+
+回答用户时先给结论：**协议对"写了"很硬，对"没写"只能靠 L3 hook 和 L4 audit**；`audit` 出来的清单要逐条给用户；`--fix` 只去明文 token，其余问题只报不改，处置由用户定。
 
 ## 陷阱
 

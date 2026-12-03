@@ -85,10 +85,14 @@ done 后：update → 拒；note 不许改 updated_at；再 start = 新一轮
 | note | 未 start→3；token 不符→3；title/conclusion/evidence 任一缺或"无"或 conclusion <8 字→2 | 3 / 2 |
 | step | token 不符→3；未登记单/步号越界/重复/evidence <4 字→2 | 3 / 2 |
 | done | token 不符→3；单未走完（`--aborted` 例外）/summary 无数字+路径/artifacts 不存在或绝对路径/子未收尾（`--force` 例外）→2 | 3 / 2 |
-| stop | 无 token 且无 `--force`→3；无 `--reason`→2 | 3 / 2 |
+| stop | 无 token 且无 `--force`→3；无 `--reason`→2；事件记 `force=true/false`（v3.0，audit 可见谁强停） | 3 / 2 |
 | rotate | 未 start→3；status=done→3；token 不符→3 | 3 |
 | claim | 非孤儿→2；新父未 start→3；新父 token 不符→3 | 2 / 3 |
+| audit | 只读比对名册/事件/单子，不拒写；有问题 rc 1 并逐卡列出，`--fix` 只去明文 token | 1 |
+| hooks | `--client workbuddy\|dsh\|claude-code` 装客户端 hook（幂等、先备份）；`--dry-run` 只打印 | 0 / 2 |
 | 任何 | 退出码 ≠0 = **没写**。不要凭感觉重试：先 `list --mine` 看当前状态 | — |
+
+**收尾义务（v3.0）**：会话结束前，自己的卡必须离开 working（done / blocked / waiting）。装了 Stop 守卫的客户端（§8）会话结束时卡仍 working → 守卫阻塞并把"先收尾"喂回模型，最多 2 次，第 3 次放行并留 `stopguard/<id>.json`（`audit` 列为"守卫放行"）；没装守卫的靠 `audit` + 人处置。
 
 ## 5. 工作流：验证单 → 施工单 → 测试
 
@@ -140,6 +144,9 @@ $WB done   --id qw-tooling --summary "13 步全过，3 份自测 600/600" --arti
 $WB done   --id qw-leader-hive --summary "3 段草稿入选，2 段返工" --artifacts "out/A001/x.mp4" --handoff "看成片，定 S4 是否返工"
 $WB list --mine <token>     # 压缩后找回自己（★ 标记）
 $WB list                    # 全员
+$WB audit                   # 合规审计：明文token / 直写嫌疑 / 重开≥3 / force≥2 / 刷心跳 / 复用证据 / 孤儿子卡 / 单子✓不符 / 守卫放行（rc 1 = 有可疑）
+$WB audit --fix             # 只修一项：去掉卡 JSON 里的明文 token
+$WB hooks --client workbuddy|dsh|claude-code [--dry-run]   # 装 SessionStart 自动登记 + Stop 收尾守卫
 ```
 
 退出码：0 写了；2 内容校验不过；3 身份/生命周期不允许。
@@ -155,6 +162,8 @@ $WB list                    # 全员
 | WorkBuddy / 其他 | 不确定是否读 AGENTS.md：**开场第一句让它读 `.workbench/PROTOCOL.md`** | 同上 |
 | DeepSeek Harness（dsh-desktop，命令 `dsh`） | 工作区 `AGENTS.md`：`dsh-agent-instructions` 在首个请求自动注入 `$DSH_HOME/AGENTS.md`（`~/.dsh/`）全局链 + 项目根到会话目录的 AGENTS.md 链；`CLAUDE.md` 内容重复时不重复注入 | 同上；hook（SessionStart 等）经 `hooks-claude-code` 桥接挂 profile `cordis.patch.yml`，`configPath` 指向 Claude Code 格式 hooks.json（本项目绑定见 PROJECT.md） |
 | 多 agent 编排（swarm 等） | 该项目的 `.workbench/PROJECT.md` | 父代理派单即登记、收回即收尾；任务书末尾三行心跳模板照抄，不是自己想 |
+
+**Stop 收尾守卫（v3.0）**：`wb.py hooks --client <c>` 把两个脚本写进客户端配置——`hooks/session_start.py`（SessionStart：有 `.workbench` 的会话自动 `start --id <client>-hook-<sid8>`，id/token 注入会话，agent 首步 `update --task`；dsh 的 `source=compact` 不动卡）与 `hooks/stop_guard.py`（Stop：本会话卡仍 working → 阻止停止并喂回"先 done/blocked/waiting"）。WorkBuddy 写 `~/.workbuddy/settings.json`、Claude Code 写项目 `.claude/settings.json`（都先备份 `.bak-<ts>`，幂等，配置启动时快照须彻底退出重开）；dsh 只写 `.workbench/hooks/dsh-hooks.json` 并打印 cordis.patch.yml 片段，**不代写用户 profile**。守卫自限：Claude Code/WorkBuddy 有 `stop_hook_active` 防循环；dsh 桥接 `stop_hook_active` 恒 false 且无连续阻塞上限，守卫本地计数最多阻塞 2 次，第 3 次放行并留痕。
 
 **长任务派发规则**（教训：子代理会话重建后无句柄、杀不掉）：需要可停的任务走客户端的定时任务（进任务列表），不走子代理；执行者每跑完一步心跳；**心跳静默 >15 分钟且最终文件未出 → 判死 → `wb.py stop --id <id> --reason <理由>`（须匹配 token 或 --force）→ 重派**，简报注明"复用上一位临时目录里的测试，不要重跑"；已验收产出拷进 `accepted/`，僵尸晚到也以它为准。**cron 任务注册即 `start --id <client>-cron-<job名>`，每轮 `--force` 开新轮（上轮进 history）；预计 >240 分钟的任务拆步，不夹 eta 上限。**
 
@@ -197,6 +206,7 @@ $WB list                    # 全员
 | `wb.py` init 片段与打印去硬编码端口，改无参 `desk.py`；母本纳入 GitHub 管理（v2.8） | **已落地** wb.py `cmd_init` 两处字符串 + 母本 SKILL.md 结构节（2 份带实测评审 `review/accepted/2026-12-02-init-port-rA/rB.md`，核对 `review/VERIFY-2026-12-02-init-port.md`；母本 = `git@github.com:Sparkinzy/baize-skill.git` main 分支 clone） |
 | §9 台子守护：desk --status/--stop/--restart + watchdog.py 登录自启（v2.9） | **已落地** desk.py + watchdog.py（2 份带实测评审 `review/accepted/2026-12-02-watchdog-rA/rB.md`，核对 `review/VERIFY-2026-12-02-watchdog.md`；init 随工具分发 watchdog.py）。已知限制：非管理员只能走启动文件夹快捷方式；WSL 劫持回环后 watchdog 会反复 restart 失败，靠 desk.port 避开 |
 | §8 新增 DeepSeek Harness (dsh) 行（v2.7 补） | **文档行**（用户指令 2026-12-02，无行为变更，未走评审）：dsh 经 `dsh-agent-instructions` 自动读工作区 AGENTS.md（app.asar 内 README 实证），hook 经 `hooks-claude-code` 桥接 |
+| §4 收尾义务 + §7 `audit`/`hooks` + §8 Stop 守卫 + stop 事件 force（v3.0） | **已落地** wb.py `cmd_audit`/`cmd_hooks` + `hooks/session_start.py`/`stop_guard.py`（审计依据 `review/2026-12-02-compliance-audit.md`，施工单 `plans/2026-12-03-compliance.md`，2 份带实测评审 `review/accepted/2026-12-03-compliance-rA/rB.md`，核对 `review/VERIFY-2026-12-03-compliance.md`）。已知限制（评审 rA/rB 共 19 条，修 11 条，余为限制）：events 锁超时丢事件会误报直写（A4）；同一单子文件重登记后 ✓ 留在文件会报"单子✓不符"（A7）；协议规定的 cron/hook `--force` 流程必报 force≥2，是提示不是罪证（A8）；直写不动 updated_at 或 <2s 查不出（A9）；手动 `start`（非 hook 登记）的卡无 Stop 守卫，靠 audit（B2）；V6 noplan 改代码、V8 证据真伪靠人抽核；dsh 侧 Stop→deny 的映射未实测（守卫双通道输出）；`audit --fix` 只去明文 token |
 | 用户第一性原理指令（2026-12-01）移除：selfcheck、--from-file、history/round 记账、thinking 兼容、load/replace 长重试 | 已移除；门禁全留。原 S9 的 selfcheck/from-file 部分作废，wb.cmd 仍可选 |
 | 被评审证错、不再采用的修法 | O_EXCL 锁文件（崩溃后静默丢事件）、共用 `.json.tmp`、mtime 校验 evidence（touch 绕过）、全小写 id 正则（拒 7/12 真实 id）、`list --client` 作主找回路径 |
 
@@ -209,7 +219,7 @@ $WB list                    # 全员
 ## 12. 实现义务（v2.1 新增，qwen4-max P1-5 修复）
 
 - **编码**：wb.py 入口 `sys.stdout.reconfigure(errors="replace")`（gbk 控制台不崩）；读 JSON 用 utf-8-sig 兼容 BOM；git subprocess 显式 utf-8。
-- **events.jsonl 字段 schema**：t(ms) kind id status task progress next reason summary artifacts parent eta changed；step 加 n/evidence，note 加 title/evidence。/api/audit 七度量依赖此 schema。
+- **events.jsonl 字段 schema**：t(ms) kind id status task progress next reason summary artifacts parent eta changed；step 加 n/evidence，note 加 title/evidence，stop 加 force（v3.0），audit_fix 加 field。/api/audit 七度量依赖此 schema。
 - **版本常量与迁移**：agent JSON 写 `proto=2`；load 幂等迁移（旧明文 token→token_hash、thinking→working）；审计按 proto 区分版本。
 - **token 防冒名**：start 发明文 token 仅 stdout；JSON 只存 sha256 哈希；update/note/step/done/plan 须带匹配 `--token`，否则 exit 3；`list --mine <token>` 按哈希找回。
 - **跨平台锁**：nt→msvcrt 字节锁，posix→fcntl.flock；语义等同（互斥、随句柄释放）。

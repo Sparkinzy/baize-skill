@@ -14,6 +14,9 @@ assets/desk.port
 assets/desk.pid
 assets/watchdog.pid
 assets/watchdog.log*
+# 直接运行 assets/wb.py hooks / stop_guard.py 会落 hooks/*.json 与 stopguard/
+assets/hooks/*.json
+assets/stopguard/
 assets/.workbench/
 
 # assets/plans 只分发模板（wb.py init 只拷 模板-*.md）
