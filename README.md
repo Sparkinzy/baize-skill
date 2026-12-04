@@ -2,7 +2,7 @@
 
 > 万物有名，有名则可见。让同一工作区里所有客户端（千问办公 / WorkBuddy / Codex / Claude Code / DeepSeek Harness / 其他）的 agent 把"我是谁、在做什么、做到哪、下一步、卡在什么、结论"写进本地结构化文件，人只看台子，不翻对话。
 
-- wb.py **v2.2**（门禁电池 35 断言 + 真引擎行为评测通过；audit / Stop 守卫 20 项实测）
+- wb.py **v2.3**（门禁电池 35 断言 + 真引擎行为评测通过；audit / Stop 守卫 20 项实测；v2.3 新增受保护文件 confirm 快照与 audit 未确认改动检查）
 - 白泽图 PROTOCOL **v3.2**
 - 纯 stdlib，零依赖
 

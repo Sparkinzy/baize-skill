@@ -10,6 +10,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 AGENTS, EVENTS, NOTES, PLANS = ROOT / "agents", ROOT / "events.jsonl", ROOT / "notes", ROOT / "plans"
+PROTECTED_FILE = ROOT / "protected.json"
+PROTECTED = ("AGENTS.md", "CLAUDE.md", ".workbench/PROTOCOL.md", ".workbench/wb.py",
+             "skills/baize/SKILL.md", "skills/baize/assets/PROTOCOL.md")
 STATUSES = ("working", "blocked", "waiting", "done")
 FIELDS = ("task", "progress", "next", "reason", "cwd", "title", "summary", "artifacts", "client", "role", "parent", "eta", "blocked_on", "question", "handoff")
 START_ONLY = ("client", "role", "parent")
@@ -234,6 +237,50 @@ def ts(s):
     except Exception: return None
 def num(v):  # 计数类字段只认 int（评审 A1/B1：null/字符串/列表不得让比对崩）
     return v if isinstance(v, int) and not isinstance(v, bool) else 0
+
+def protected_snapshot():
+    if PROTECTED_FILE.exists():
+        try:
+            d = json.loads(PROTECTED_FILE.read_text(encoding="utf-8-sig"))
+            if isinstance(d, dict): return d
+        except (OSError, ValueError): pass
+    return {}
+
+def file_sha(p):
+    try: return hashlib.sha256(Path(p).read_bytes()).hexdigest()[:16]
+    except OSError: return ""
+
+def cmd_confirm(a):  # 登记"用户许可改某受保护文件"：写快照+事件；只记许可，不拦写入
+    d, p = load(a.id)
+    if not p.exists(): die(f"{a.id} 还没 start", 3)
+    need_token(a, d)
+    rel = (a.file or "").replace("\\", "/")
+    if rel not in PROTECTED: die(f"{rel} 不在受保护清单：{', '.join(PROTECTED)}")
+    target = ROOT.parent / rel
+    if not target.exists(): die(f"受保护文件不存在：{rel}")
+    if not (a.original or "").strip(): die("confirm 须 --original \"<用户许可原话>\"")
+    if a.dry_run:
+        print(f"dry-run ok {rel} 当前 sha={file_sha(target)} 原话={a.original.strip()}")
+        return
+    snap = protected_snapshot()
+    snap[rel] = {"sha": file_sha(target), "original": a.original.strip(), "by": d["id"], "at": now_iso()}
+    atomic_write(PROTECTED_FILE, json.dumps(snap, ensure_ascii=False, indent=2))
+    event(d, "confirm", file=rel, original=a.original.strip())
+    print(f"ok confirm {d['id']} {rel} sha={snap[rel]['sha']}")
+
+def audit_protected():  # 受保护文件改了但没 confirm → 报；只报不拦
+    snap = protected_snapshot()
+    out = []
+    for rel in PROTECTED:
+        f = ROOT.parent / rel
+        if not f.exists(): continue
+        now = file_sha(f); rec = snap.get(rel)
+        if not isinstance(rec, dict) or not rec.get("sha"):
+            out.append((rel, "未登记许可", "无 confirm 快照，改过也无法证明问过用户"))
+        elif rec["sha"] != now:
+            out.append((rel, "未确认改动", f"快照 {rec['sha']} → 当前 {now}；原话={str(rec.get('original',''))[:40]}"))
+    return out
+
 def cmd_audit(a):  # 合规审计：只报不拦（V3–V9 见 review/2026-12-02-compliance-audit.md）
     evs, first_ev = {}, None
     if EVENTS.exists():
@@ -285,6 +332,8 @@ def cmd_audit(a):  # 合规审计：只报不拦（V3–V9 见 review/2026-12-02
         try:
             if json.loads(f.read_text(encoding="utf-8-sig")).get("gave_up"): print(f"{f.stem:34} 守卫放行  Stop 守卫放行后会话已结束，卡可能仍未收尾"); found += 1
         except (OSError, ValueError, AttributeError): pass
+    for rel, code, detail in audit_protected():
+        print(f"{rel:34} {code:8} {detail}"); found += 1
     print(f"audit {ROOT.parent.name}：{found} 条可疑" if found else f"audit {ROOT.parent.name}：干净"); sys.exit(1 if found else 0)
 def cmd_hooks(a):  # 装客户端 hook：SessionStart 自动登记 + Stop 收尾守卫（幂等，先备份）
     hooks = ROOT / "hooks"
@@ -451,6 +500,7 @@ def main():
     for k in ("title", "conclusion", "evidence", "decision", "todo"): n.add_argument(f"--{k}", default=None)
     l = sub.add_parser("list"); l.add_argument("--mine")
     s = sub.add_parser("audit"); s.add_argument("--fix", action="store_true")
+    s = sub.add_parser("confirm"); s.add_argument("--id", required=True); s.add_argument("--token"); s.add_argument("--file", required=True); s.add_argument("--original"); s.add_argument("--dry-run", action="store_true")
     s = sub.add_parser("hooks"); s.add_argument("--client", required=True, choices=["workbuddy", "dsh", "claude-code"]); s.add_argument("--dry-run", action="store_true")
     sub.add_parser("version")
     s = sub.add_parser("stop"); s.add_argument("--id", required=True); s.add_argument("--reason"); s.add_argument("--token"); s.add_argument("--force", action="store_true")
@@ -464,6 +514,7 @@ def main():
     if a.cmd == "init": return cmd_init(a)
     if a.cmd == "list": return cmd_list(a)
     if a.cmd == "audit": return cmd_audit(a)
+    if a.cmd == "confirm": return cmd_confirm(a)
     if a.cmd == "hooks": return cmd_hooks(a)
     if a.cmd == "version":
         print("proto=2")

@@ -12,12 +12,12 @@ user-invocable: true
 allowed-tools: Bash(python *wb.py:*), Bash(python *desk.py:*), Bash(python *watchdog.py:*)
 metadata:
   title: 白泽
-  version: 2.3.0
+  version: 2.4.0
 ---
 
 # 白泽（Baize）
 
-> 母本工具版本：wb.py v2.2 + PROTOCOL v3.2（2026-12-03；门禁电池 35 断言 + codebuddy 真引擎行为评测实测通过；audit/Stop 守卫 20 项实测）。第一性原理：只留心跳+单子+证据+并发安全+防冒名；无实测证据的防御机制（selfcheck/--from-file/history 记账）已移除。
+> 母本工具版本：wb.py v2.3 + PROTOCOL v3.2（2026-12-04；门禁电池 35 断言 + codebuddy 真引擎行为评测实测通过；audit/Stop 守卫 20 项实测；v2.3 新增受保护文件 confirm 快照 + audit 未确认改动检查）。第一性原理：只留心跳+单子+证据+并发安全+防冒名；无实测证据的防御机制（selfcheck/--from-file/history 记账）已移除。
 
 万物有名，有名则可见。让同一工作区里所有客户端的 agent 把"我是谁、在做什么、做到哪、下一步、卡在什么、结论"写进本地结构化文件，人只看台子，不翻对话。
 
@@ -110,6 +110,8 @@ python <项目>/.workbench/wb.py hooks --client workbuddy|dsh|claude-code   # �
 | L4 审计 | `wb.py audit`：明文token / 直写嫌疑 / 重开≥3 / force≥2 / 刷心跳 / 复用证据 / 孤儿子卡 / 单子✓不符 / 守卫放行 | 事后可发现 V3–V9 | 只报不拦；noplan 改代码、证据真伪查不出，靠人抽核 |
 
 回答用户时先给结论：**协议对"写了"很硬，对"没写"只能靠 L3 hook 和 L4 audit**；`audit` 出来的清单要逐条给用户；`--fix` 只去明文 token，其余问题只报不改，处置由用户定。
+
+**受保护文件确认（L4 扩展）**：`wb.py confirm --id … --token … --file <受保护文件> --original "<用户许可原话>"` 把当前 hash + 原话写进 `.workbench/protected.json`；`audit` 对受保护文件比对当前 hash 与快照，不同报"未确认改动"，无快照报"未登记许可"。受保护清单 = `wb.py` 的 `PROTECTED` 常量（可扩）。**首次启用先对当前存量 confirm 建基线**，否则首次 audit 会报"未登记许可"。边界：这是**事后可发现、可追溯，不是事前强制**——agent 改完再自己 confirm 就能洗白，原话也无法验真；要真强制"改前必问"只能靠 PreToolUse hook（用户默认不走）。措辞避免"保证改前问过"。
 
 ## 陷阱
 
