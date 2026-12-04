@@ -28,6 +28,7 @@ skills/baize/assets/plans/*
 
 # skill-up 运行产物与技能打包产物
 .skill-up*
+.skill-lock.json.bak-*
 *-workspace/
 *.skill
 
