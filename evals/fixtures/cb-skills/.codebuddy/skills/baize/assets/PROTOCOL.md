@@ -71,7 +71,7 @@ done 后：update / rotate / confirm 拒；note 允许但不改心跳；再 star
 | update | 未 start→3；done→3；token 不符→3；working+reason→2；progress 格式错→2；eta 越界→2；同值 <30s→2 | 3 / 2 |
 | note | 未 start→3；token 不符→3；title/conclusion/evidence 缺或"无"→2 | 3 / 2 |
 | step | token 不符→3；未登记单/步号越界/重复/evidence<4 字→2 | 3 / 2 |
-| confirm | 未 start→3；done→3；token 不符→3；文件不在 `PROTECTED`→2；缺 `--original`→2 | 3 / 2 |
+| confirm | 未 start→3；done→3；纯 noplan 卡→3；token 不符→3；文件不在 `PROTECTED`→2；缺 `--original`→2 | 3 / 2 |
 | done | token 不符→3；单未走完（`--aborted` 例外）/summary 无数字+路径/artifacts 不存在或绝对路径/子未收尾（`--force` 例外）→2 | 3 / 2 |
 | stop | 无 token 且无 `--force`→3；无 `--reason`→2 | 3 / 2 |
 | 任何 | 退出码 ≠0 = **没写**。先 `list --mine` 看状态，同一动作最多 3 次，仍败则 `note` 记原因转 `waiting`/`blocked` | — |
