@@ -101,11 +101,11 @@ SessionStart registers the agent automatically; Stop reminds it to close its car
 
 | Platform | Desk URL |
 |---|---|
-| Windows / macOS / Linux | `http://127.0.0.1:<port>` — loopback only |
-| WSL | `http://<WSL-IP>:<port>` — Windows localhost does not forward into WSL |
-| LAN, explicitly | `desk.py --host 0.0.0.0` — no authentication; anyone on the network can read workspace files |
+| Windows / macOS / Linux | `http://127.0.0.1:<port>` — loopback only, no token needed |
+| WSL | `http://<WSL-IP>:<port>/?token=...` — Windows localhost does not forward into WSL |
+| LAN, explicitly | `desk.py --host 0.0.0.0` — non-loopback requests require the read-only token in `?token=...` (or `X-Baize-Token`); no token returns HTTP 401 |
 
-If the port is occupied, the desk refuses to start instead of stacking onto another server. To keep it up automatically: `python <project>/.workbench/watchdog.py --install` (login startup, 30-second probes, auto-restart).
+The token is a random 32-hex value in `.workbench/desk.token`; delete that file to rotate it. If the port is occupied, the desk refuses to start instead of stacking onto another server. To keep it up automatically: `python <project>/.workbench/watchdog.py --install` (login startup, 30-second probes, auto-restart). After every start, the next reply must include the full URL — never just "started".
 
 ## FAQ
 

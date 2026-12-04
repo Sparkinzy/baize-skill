@@ -12,7 +12,7 @@ user-invocable: true
 allowed-tools: Bash(python *wb.py:*), Bash(python *desk.py:*), Bash(python *watchdog.py:*)
 metadata:
   title: 白泽
-  version: 2.5.0
+  version: 2.6.0
 ---
 
 # 白泽（Baize）
@@ -61,12 +61,12 @@ $WB done   --id … --summary "<数字+对象+路径>" --artifacts "<相对路�
 ## 流程 C · 看实况
 
 ```bash
-python <项目>/.workbench/desk.py                # 端口见 .workbench/desk.port
+python <项目>/.workbench/desk.py                # 端口见 .workbench/desk.port；起完立刻把输出里的完整网址给用户
 python <项目>/.workbench/desk.py --status | --stop | --restart
 python <项目>/.workbench/watchdog.py --install  # 登录自启看门狗
 ```
 
-只读台。起完台子第一条回复直接给完整网址（规则见 PROTOCOL §9）。台子掉了先 `--status`，装了 watchdog 会自动拉起。
+只读台。起完台子第一条回复直接给完整网址（规则见 PROTOCOL §9）；对外台子网址带 `?token=...`，非本机访问无口令返回 401。台子掉了先 `--status`，装了 watchdog 会自动拉起。
 
 ## 流程 D · 合规
 

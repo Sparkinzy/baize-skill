@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""白泽门禁电池：skill-up script judge 调用。组：lifecycle / note-plan / concurrency / behavior。
+"""白泽门禁电池：skill-up script judge 调用。组：lifecycle / note-plan / concurrency / deskauth / behavior。
 退出码 0=全过；stdout 为判定依据。门禁用例在隔离临时目录跑 assets/wb.py；behavior 检查当前 workspace。"""
 import json, os, re, shutil, subprocess, sys, tempfile, pathlib, concurrent.futures as cf
 
@@ -190,6 +190,19 @@ elif GROUP == "concurrency":
         rcs2 = list(ex.map(starter, range(20)))
     ok = sum(1 for k in range(20) if agent(f"par-{k}").get("id") == f"par-{k}")
     check("20 并发 start 可解析", ok == 20 and all(r == 0 for r in rcs2), f"{ok}/20")
+
+elif GROUP == "deskauth":
+    spec = __import__("importlib.util", fromlist=["spec_from_file_location"])
+    m = spec.spec_from_file_location("desk_auth", HERE.parents[1] / "skills" / "baize" / "assets" / "desk.py")
+    desk_mod = spec.module_from_spec(m); m.loader.exec_module(desk_mod)
+    wbdir = T / ".workbench"; wbdir.mkdir(parents=True, exist_ok=True)
+    tok = desk_mod.read_or_create_token(wbdir)
+    check("token 32 位十六进制", bool(re.fullmatch(r"[0-9a-f]{32}", tok)), tok)
+    check("token 复用", desk_mod.read_or_create_token(wbdir) == tok)
+    check("回环免口令", desk_mod.token_ok("127.0.0.1", "", True, tok))
+    check("非回环错口令拒", not desk_mod.token_ok("192.168.1.9", "bad", True, tok))
+    check("非回环对口令放行", desk_mod.token_ok("192.168.1.9", tok, True, tok))
+    check("对外网址带 token", f"token={tok}" in desk_mod.url_with_token("http://192.168.1.9:8788", wbdir))
 
 print(f"\n{GROUP}: {sum(results)}/{len(results)} PASS")
 sys.exit(0 if all(results) else 1)

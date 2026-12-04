@@ -5,6 +5,7 @@ fail-open：任何情况 exit 0，不阻塞会话；stdout 只在登记成功时
 """
 import json
 import os
+import pathlib
 import re
 import subprocess
 import sys
@@ -71,7 +72,11 @@ def main():
                 sys.path.insert(0, os.path.dirname(wb))  # .workbench 目录，desk.py 在那儿
                 import desk as _desk
                 running = _desk.alive(int(n))
-                if _desk.IS_WSL:
+                wbdir = pathlib.Path(wb).parent
+                if _desk.bound_host(wbdir) not in _desk.LOOPBACK:
+                    ip = _desk.wsl_ip() or "<LAN-IP>"
+                    url, note = _desk.url_with_token(f"http://{ip}:{n}", wbdir), "（对外台子：带只读口令）"
+                elif _desk.IS_WSL:
                     ip = _desk.windows_reachable(int(n))
                     if ip:
                         url, note = f"http://{ip}:{n}", "（WSL：Windows 用这个）"

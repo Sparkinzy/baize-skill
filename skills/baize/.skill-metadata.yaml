@@ -32,13 +32,13 @@ examples:
 
         项目目录：{{项目目录，默认当前目录}}
 
-        先 desk.py --status，没在跑就拉起；起完按 PROTOCOL §9 报可点网址，然后把名册按 在干/卡住/等你/失联 分组给我。
+        先 desk.py --status，没在跑就拉起；起完第一条回复就把完整可点网址给我（对外台子带 ?token=...），然后把名册按 在干/卡住/等你/失联 分组给我。
       en: |-
         Show me the Baize live status of this workspace:
 
         Project directory: {{project directory, default cwd}}
 
-        Run `desk.py --status` first, start it if down, report the clickable URL per PROTOCOL §9, then group the roster into working / blocked / waiting on me / stale.
+        Run `desk.py --status` first, start it if down, give the full clickable URL in the very next reply (include `?token=...` for non-loopback), then group the roster into working / blocked / waiting on me / stale.
   - id: register-work
     title:
       zh: 登记开工与心跳

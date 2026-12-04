@@ -146,13 +146,13 @@ $WB hooks --client workbuddy|dsh|claude-code [--dry-run]
 
 ## 9. 白泽台
 
-`python .workbench/desk.py`（无参，端口落 `desk.port`，按工作区哈希 8788–8887，被占直接报错不叠绑）。默认只听 `127.0.0.1`；`--host 0.0.0.0` 对外，无鉴权、可读工作区任意文件，属有意识的安全降级。WSL 工作区默认绑 `0.0.0.0` 并报 `http://<WSL-IP>:<port>`。`/file` 只服务工作区内真实文件。
+`python .workbench/desk.py`（无参，端口落 `desk.port`，按工作区哈希 8788–8887，被占直接报错不叠绑）。默认只听 `127.0.0.1`，本机免口令；`--host 0.0.0.0` 对外时，非本机访问必须带只读口令（`?token=...` / `X-Baize-Token` / Cookie），无口令返回 401。口令存 `.workbench/desk.token`（32 位十六进制，删文件即轮换），启动/`--status`/SessionStart 给出的对外网址自动带 `?token=...`。WSL 工作区默认绑 `0.0.0.0` 并报带口令的 `http://<WSL-IP>:<port>/?token=...`。`/file` 只服务工作区内真实文件。
 
-**启动即报门**：起完台子（含 `--restart`）下一条回复直接给完整可点网址，不许只说"已启动"，不许等用户问端口。台子没在跑不许报网址。
+**启动即报门**：起完台子（含 `--restart`）下一条回复直接给完整可点网址，不许只说"已启动"，不许等用户问端口；对外台子的网址必须带 `?token=...`。台子没在跑不许报网址。
 
 `--status` / `--stop` / `--restart` 探活停机；`watchdog.py` 每 30s 探活，连续 3 次没应答自动 restart，每工作区一个。
 
-只读：全员卡、事件流、结论笔记、审计。写入仅 `desk.port` / `desk.pid` / `watchdog.pid` / `watchdog.log`。
+只读：全员卡、事件流、结论笔记、审计。写入仅 `desk.port` / `desk.pid` / `desk.host` / `desk.token`（非回环时）/ `watchdog.pid` / `watchdog.log`。
 
 ## 10. 合规
 

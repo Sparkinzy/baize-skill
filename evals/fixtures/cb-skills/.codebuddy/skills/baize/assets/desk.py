@@ -1,12 +1,13 @@
-"""白泽台 · 便携只读工作台（stdlib，无依赖）。只读工作区（台面数据取自 .workbench/，/file 可读工作区内任意文件），写入只有 desk.port（缺省时补）与 desk.pid（运行中）。
+"""白泽台 · 便携只读工作台（stdlib，无依赖）。只读工作区（台面数据取自 .workbench/，/file 可读工作区内任意文件），写入只有 desk.port（缺省时补）、desk.pid（运行中）、desk.host 与对外时的 desk.token。
 用法：python .workbench/desk.py [--port N] [--host H]   端口按工作区：--port > .workbench/desk.port > 路径哈希（8788–8887）
       python .workbench/desk.py --status | --stop | --restart   探活(rc 0/1) | 按 desk.pid 停 | 停旧再起（v2.9）
-      --host 默认 127.0.0.1（仅本机）；0.0.0.0 是显式对外开放（无鉴权）。WSL 里默认 0.0.0.0，否则 Windows 连不上；
+      --host 默认 127.0.0.1（仅本机）；0.0.0.0 对外访问必须带只读口令（?token=... 或 X-Baize-Token）。WSL 里默认 0.0.0.0，否则 Windows 连不上；
       POSIX 上开 SO_REUSEADDR，TIME_WAIT 不会挡住 --restart。
 端口被别的进程占着直接报错退出，绝不叠绑。常驻守护见 watchdog.py。通用件：不绑定任何项目。项目增强见 PROJECT.md 与项目自有面板。"""
-import argparse, hashlib, json, os, signal, socket, subprocess, sys, time
+import argparse, hashlib, hmac, json, os, re, secrets, signal, socket, subprocess, sys, time
 from datetime import datetime
 from pathlib import Path
+from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs, unquote
 from urllib.request import urlopen
@@ -30,6 +31,59 @@ def is_wsl():
 
 
 IS_WSL = is_wsl()
+TOKEN_RE = re.compile(r"^[0-9a-f]{32}$")
+ACCESS_TOKEN = ""
+NEED_TOKEN = False
+
+
+def read_or_create_token(wb):
+    """台子口令：.workbench/desk.token，32 位十六进制；已存在且合法就复用，删文件即轮换。"""
+    f = wb / "desk.token"
+    try:
+        raw = f.read_text(encoding="utf-8-sig").strip()
+    except (OSError, UnicodeDecodeError):
+        raw = ""
+    if TOKEN_RE.match(raw):
+        return raw
+    tok = secrets.token_hex(16)
+    f.write_text(tok + "\n", encoding="utf-8")
+    try: os.chmod(f, 0o600)   # POSIX 上只让本人读；Windows 忽略
+    except OSError: pass
+    return tok
+
+
+def read_token(wb):
+    try:
+        raw = (wb / "desk.token").read_text(encoding="utf-8-sig").strip()
+    except (OSError, UnicodeDecodeError):
+        return ""
+    return raw if TOKEN_RE.match(raw) else ""
+
+
+def token_ok(client_ip, supplied, need=None, expected=None):
+    """回环免口令；非回环要口令。用 compare_digest 防计时侧信道。"""
+    if need is None: need = NEED_TOKEN
+    if not need or client_ip in LOOPBACK or client_ip == "::1":
+        return True
+    expect = expected or ACCESS_TOKEN or read_token(WB)
+    return bool(supplied and expect and hmac.compare_digest(str(supplied), expect))
+
+
+def url_with_token(url, wb):
+    tok = read_token(wb)
+    if not tok:
+        return url
+    sep = "&" if "?" in url else "?"
+    return f"{url}{sep}token={tok}"
+
+
+def bound_host(wb):
+    """台子上次绑定地址：写 desk.host（运行数据，随 .workbench 忽略）；读不到按本机。"""
+    try:
+        raw = (wb / "desk.host").read_text(encoding="utf-8-sig").strip()
+    except (OSError, UnicodeDecodeError):
+        return DEFAULT_HOST
+    return raw if raw in LOOPBACK + ("0.0.0.0",) else DEFAULT_HOST
 
 
 def wsl_ip():
@@ -244,33 +298,54 @@ def build(now):
 
 
 class H(BaseHTTPRequestHandler):
-    def _send(self, code, body, ctype):
+    def _send(self, code, body, ctype, set_cookie=""):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
+        if set_cookie:
+            self.send_header("Set-Cookie", f"baize_desk={set_cookie}; Path=/; SameSite=Lax; HttpOnly")
         self.end_headers()
         self.wfile.write(body)
 
+    def _supplied_token(self, u):
+        q = parse_qs(u.query)
+        if q.get("token"):
+            return q["token"][0]
+        h = self.headers.get("X-Baize-Token", "").strip()
+        if h:
+            return h
+        c = SimpleCookie()
+        try:
+            c.load(self.headers.get("Cookie", ""))
+        except Exception:
+            return ""
+        return c["baize_desk"].value if "baize_desk" in c else ""
+
     def do_GET(self):
         u = urlparse(self.path)
+        supplied = self._supplied_token(u)
+        client = self.client_address[0] if self.client_address else ""
+        if not token_ok(client, supplied):
+            return self._send(401, b"token required", "text/plain; charset=utf-8")
+        cookie = supplied if supplied and client not in LOOPBACK + ("::1",) else ""
         if u.path == "/api/state":
             b = json.dumps({"workbench": build(time.time())}, ensure_ascii=False).encode("utf-8")
-            return self._send(200, b, "application/json; charset=utf-8")
+            return self._send(200, b, "application/json; charset=utf-8", cookie)
         if u.path == "/file":
             rel = unquote(parse_qs(u.query).get("path", [""])[0])
             p = (ROOT / rel).resolve()
             try:
                 p.relative_to(ROOT)   # 兄弟前缀（ROOT\..\w2\x）与 .. 穿越都拒；3.8 可用
             except ValueError:
-                return self._send(404, b"not found", "text/plain; charset=utf-8")
+                return self._send(404, b"not found", "text/plain; charset=utf-8", cookie)
             if not p.is_file():
-                return self._send(404, b"not found", "text/plain; charset=utf-8")
+                return self._send(404, b"not found", "text/plain; charset=utf-8", cookie)
             ctype = {".md": "text/markdown; charset=utf-8", ".html": "text/html; charset=utf-8",
                      ".json": "application/json; charset=utf-8", ".png": "image/png", ".jpg": "image/jpeg"}.get(p.suffix, "application/octet-stream")
-            return self._send(200, p.read_bytes(), ctype)
+            return self._send(200, p.read_bytes(), ctype, cookie)
         if u.path in ("/", "/desk.html"):
-            return self._send(200, (HERE / "desk.html").read_bytes(), "text/html; charset=utf-8")
-        self._send(404, b"not found", "text/plain; charset=utf-8")
+            return self._send(200, (HERE / "desk.html").read_bytes(), "text/html; charset=utf-8", cookie)
+        self._send(404, b"not found", "text/plain; charset=utf-8", cookie)
 
     def log_message(self, *a):
         pass
@@ -279,7 +354,7 @@ class H(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(prog="desk")
     ap.add_argument("--port", type=int, default=0, help="0 = 按工作区（desk.port，缺省路径哈希）")
-    ap.add_argument("--host", default=None, help=f"监听地址，默认 {DEFAULT_HOST}（仅本机）；0.0.0.0 = 对外，无鉴权，慎用；WSL 里默认 0.0.0.0（否则宿主机打不开）")
+    ap.add_argument("--host", default=None, help=f"监听地址，默认 {DEFAULT_HOST}（仅本机）；0.0.0.0 = 对外，必须带只读口令；WSL 里默认 0.0.0.0（否则宿主机打不开）")
     ap.add_argument("--workspace")
     ap.add_argument("--status", action="store_true", help="只探活：在跑 rc0，否则 rc1")
     ap.add_argument("--stop", action="store_true", help="按 desk.pid 停台子")
@@ -291,6 +366,8 @@ if __name__ == "__main__":
     if host not in LOOPBACK + ("0.0.0.0",):
         print("--host 只认 127.0.0.1（或 localhost，默认仅本机）与 0.0.0.0（对外）：指定具体网卡时 --status/watchdog 探不到台子，会被静默降级", file=sys.stderr)
         sys.exit(2)
+    NEED_TOKEN = host not in LOOPBACK
+    ACCESS_TOKEN = read_or_create_token(WB) if NEED_TOKEN else read_token(WB)
 
     def stop():
         """只按 desk.pid 杀；杀完看端口还有没有人应答（旧版起的台子没 pid 文件，不杀，但要说）"""
@@ -329,6 +406,10 @@ if __name__ == "__main__":
                 url, note = f"http://127.0.0.1:{port}", "（WSL 里绑的回环，宿主机打不开）"
         else:
             url, note = f"http://127.0.0.1:{port}", ""
+        if ok and bound_host(WB) not in LOOPBACK:
+            ip = wsl_ip() or "<LAN-IP>"
+            url = url_with_token(f"http://{ip}:{port}", WB)
+            note += "（对外台子，网址带只读口令）"
         print((f"在跑 {url} pid={pid}{note}") if ok else f"没在跑（端口 {port} 未监听）")
         sys.exit(0 if ok else 1)
     if a.stop or a.restart:
@@ -344,20 +425,18 @@ if __name__ == "__main__":
     except OSError as e:
         sys.exit(f"端口 {port} 已被占用（{e}）；换端口：desk.py --port <n>，或改 {WB / 'desk.port'}")
     pidf.write_text(str(os.getpid()), encoding="utf-8")
+    (WB / "desk.host").write_text(host, encoding="utf-8")
     bind = desk.server_address[0]
-    if IS_WSL and bind == "0.0.0.0":
-        ip = wsl_ip()
-        print(f"白泽台（WSL）http://{ip or '<WSL-IP>'}:{port}  ← Windows 浏览器用这个（只读 {ROOT}）", flush=True)
-        print(f"            http://127.0.0.1:{port}  ← 只在 WSL 里用", flush=True)
-        print(f"注意：无鉴权，能读 {ROOT} 下任意文件；Windows 的 localhost 不会自动转发到 WSL（本机实测），必须用上面的 WSL IP；默认局域网访问不到（除非你给该端口配了 portproxy 或开了镜像网络）", flush=True)
-        if not ip:
+    if NEED_TOKEN:
+        print(f"白泽台 http://{wsl_ip() or '<LAN-IP>'}:{port}/?token={ACCESS_TOKEN}  ← 非本机浏览器用这个（只读 {ROOT}）", flush=True)
+        print(f"            http://127.0.0.1:{port}  ← 本机免口令", flush=True)
+        print(f"注意：非本机访问必须带 ?token=...；不带口令返回 401。口令在 .workbench/desk.token，删文件即轮换；默认局域网访问不到（除非 portproxy/镜像网络）", flush=True)
+        if IS_WSL and not wsl_ip():
             print("取不到 WSL IP：在 WSL 里跑 ip -4 addr show eth0 查地址", flush=True)
     else:
         print(f"白泽台 http://127.0.0.1:{port}  （只读 {ROOT}；监听 {bind}）", flush=True)
-        if host not in LOOPBACK:
-            print(f"注意：监听 {bind} —— 同网段任何人不带密码就能只读本工作区；用完改回默认（127.0.0.1）", flush=True)
-        elif IS_WSL:
-            print("注意：WSL 里绑回环，Windows 宿主机访问不到；要让宿主机看请用 --host 0.0.0.0", flush=True)
+        if IS_WSL:
+            print("注意：WSL 里绑回环，Windows 宿主机访问不到；要让宿主机看请用 --host 0.0.0.0（届时必须带口令）", flush=True)
     try:
         desk.serve_forever()
     finally:
