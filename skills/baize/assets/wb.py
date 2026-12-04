@@ -255,6 +255,7 @@ def cmd_confirm(a):  # 登记"用户许可改某受保护文件"：写快照+事
     if not p.exists(): die(f"{a.id} 还没 start", 3)
     need_token(a, d)
     if d.get("status") == "done": die(f"{a.id} 已 done；新一轮用 start", 3)
+    if d.get("noplan") and not d.get("plan"): die(f"{a.id} 是 noplan 卡；改受保护文件要开施工单", 3)
     rel = (a.file or "").replace("\\", "/")
     if rel not in PROTECTED: die(f"{rel} 不在受保护清单：{', '.join(PROTECTED)}")
     target = ROOT.parent / rel
