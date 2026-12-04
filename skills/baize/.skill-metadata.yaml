@@ -32,13 +32,13 @@ examples:
 
         项目目录：{{项目目录，默认当前目录}}
 
-        先 desk.py --status，没在跑就拉起；起完直接把可点网址告诉我（原生 http://127.0.0.1:<实际端口>；WSL 用 http://<WSL-IP>:<实际端口>），然后把名册按 在干/卡住/等你/失联 分组给我。
+        先 desk.py --status，没在跑就拉起；起完按 PROTOCOL §9 报可点网址，然后把名册按 在干/卡住/等你/失联 分组给我。
       en: |-
         Show me the Baize live status of this workspace:
 
         Project directory: {{project directory, default cwd}}
 
-        Run `desk.py --status` first, start it if down, then tell me the clickable URL (native: http://127.0.0.1:<actual port>; WSL: http://<WSL-IP>:<actual port>) and group the roster into working / blocked / waiting on me / stale.
+        Run `desk.py --status` first, start it if down, report the clickable URL per PROTOCOL §9, then group the roster into working / blocked / waiting on me / stale.
   - id: register-work
     title:
       zh: 登记开工与心跳
@@ -54,7 +54,7 @@ examples:
         任务：{{一句话：动词+对象+验收}}
         类型：{{改代码/验证想法 → 施工单或验证单；研究/评审/运维 → noplan}}
 
-        开工先对齐需求：分析 → 有疑问一次列完问我 → 人话总结等我确认 → 写需求单（plans/模板-需求单.md，确认原话抄进 ## 用户确认），改代码的施工单要写 - 需求单：<路径>。然后 wb.py start 记下 token，之后每完成一个可验证步骤就 update，形成结论就 note，收尾 done。
+        开工先对齐需求并写需求单（见 PROTOCOL §5），然后 wb.py start 记下 token，每完成一个可验证步骤就 update，形成结论就 note，收尾 done。
       en: |-
         I'm starting work in this workspace; register me under the Baize protocol and keep heartbeats:
 
@@ -62,7 +62,7 @@ examples:
         Task: {{one line: verb + object + acceptance}}
         Type: {{code change / idea to verify → plan; research / review / ops → noplan}}
 
-        Start with `wb.py start` and keep the token, `update` after each verifiable step, `note` when a conclusion forms, `done` at the end.
+        Align requirements and write the brief first (PROTOCOL §5), then `wb.py start` and keep the token, `update` after each verifiable step, `note` when a conclusion forms, `done` at the end.
   - id: install-watchdog
     title:
       zh: 装台子看门狗
@@ -96,10 +96,10 @@ examples:
 
         工作区：{{工作区目录，默认当前目录}}
 
-        按 force_count / touch_suspect / beats / updated_at 与 events.jsonl 的一致性 / 施工单 ✓ 与 step 事件的一致性逐项核对，列出可疑卡与证据。
+        运行 wb.py audit，逐条给出可疑卡与证据（检查项见 PROTOCOL §10）。
       en: |-
         Audit whether agents in this workspace followed the Baize protocol:
 
         Workspace: {{workspace directory, default cwd}}
 
-        Check force_count, touch_suspect, beats, consistency between agents/*.json updated_at and events.jsonl, and plan ✓ lines vs step events; list suspicious cards with evidence.
+        Run `wb.py audit` and report each suspicious card with evidence (checks in PROTOCOL §10).
