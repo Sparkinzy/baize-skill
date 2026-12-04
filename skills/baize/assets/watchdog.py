@@ -10,7 +10,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from desk import alive, find_root, pick_port, pid_alive  # noqa: E402
+from desk import alive, find_root, pick_port, pid_alive, bound_host  # noqa: E402
 
 PYW = Path(sys.executable).with_name("pythonw.exe") if os.name == "nt" else Path(sys.executable)
 DETACHED = (0x00000008 | 0x00000200) if os.name == "nt" else 0  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP；posix 忽略
@@ -37,9 +37,13 @@ def watchdog_pid(pid):
 
 
 def run_desk(ws):
-    """无窗、不等待地拉起 desk.py --restart（它就是台子本身，不会退出；DETACHED 下 stdout 为 None，必须给 DEVNULL）"""
-    p = subprocess.Popen([str(PYW), str(HERE / "desk.py"), "--restart", "--workspace", str(ws)],
-                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    """无窗、不等待地拉起 desk.py --restart（它就是台子本身，不会退出；DETACHED 下 stdout 为 None，必须给 DEVNULL）。
+    保留上次绑定地址：对外台子重启后不能静默降回回环。"""
+    args = [str(PYW), str(HERE / "desk.py"), "--restart", "--workspace", str(ws)]
+    host = bound_host(ws / ".workbench")
+    if host not in ("127.0.0.1", "localhost"):
+        args += ["--host", host]
+    p = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                          cwd=str(ws), creationflags=DETACHED)
     return p.pid
 

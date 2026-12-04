@@ -12,7 +12,7 @@ user-invocable: true
 allowed-tools: Bash(python *wb.py:*), Bash(python *desk.py:*), Bash(python *watchdog.py:*)
 metadata:
   title: 白泽
-  version: 2.6.0
+  version: 2.7.0
 ---
 
 # 白泽（Baize）
@@ -75,7 +75,7 @@ python <项目>/.workbench/wb.py audit            # rc 0 干净 / rc 1 有可疑
 python <项目>/.workbench/wb.py hooks --client workbuddy|dsh|claude-code
 ```
 
-四级防线的说明见 README §合规；规则见 PROTOCOL §8/§10。`--fix` 只去明文 token，其余只报不改，处置由用户定。
+`confirm` 给受保护文件留许可快照；卡 `done` 后 `confirm` 拒，确需补许可必须 `start` 新一轮。四级防线的说明见 README §合规；规则见 PROTOCOL §8/§10。`--fix` 只去明文 token，其余只报不改，处置由用户定。
 
 ## 陷阱
 

@@ -12,7 +12,8 @@ ROOT = Path(__file__).resolve().parent
 AGENTS, EVENTS, NOTES, PLANS = ROOT / "agents", ROOT / "events.jsonl", ROOT / "notes", ROOT / "plans"
 PROTECTED_FILE = ROOT / "protected.json"
 PROTECTED = ("AGENTS.md", "CLAUDE.md", ".workbench/PROTOCOL.md", ".workbench/wb.py",
-             "skills/baize/SKILL.md", "skills/baize/assets/PROTOCOL.md")
+             "skills/baize/SKILL.md", "skills/baize/assets/PROTOCOL.md", "skills/baize/assets/wb.py")
+SUSPECT_NOPLAN_RE = re.compile(r"运维|返工|修正|提交前|沿用")
 STATUSES = ("working", "blocked", "waiting", "done")
 FIELDS = ("task", "progress", "next", "reason", "cwd", "title", "summary", "artifacts", "client", "role", "parent", "eta", "blocked_on", "question", "handoff")
 START_ONLY = ("client", "role", "parent")
@@ -256,6 +257,16 @@ def ts(s):
 def num(v):  # 计数类字段只认 int（评审 A1/B1：null/字符串/列表不得让比对崩）
     return v if isinstance(v, int) and not isinstance(v, bool) else 0
 
+def audit_hints(d, confirms):
+    """审计提示：不判违规，只把历史可疑模式摆到台面。"""
+    out = []
+    reason = str(d.get("noplan") or "")
+    if reason and SUSPECT_NOPLAN_RE.search(reason) and confirms:
+        out.append(("noplan确认", f"noplan 理由含敏感词却 confirm 受保护文件 {len(confirms)} 次：{reason[:40]}"))
+    if any(isinstance(c, dict) and c.get("was_dirty") for c in confirms):
+        out.append(("先改后confirm", "confirm 事件标记快照 sha 与当前不同（先改后登记），需核对原话时点"))
+    return out
+
 def protected_snapshot():
     if PROTECTED_FILE.exists():
         try:
@@ -310,9 +321,10 @@ def cmd_confirm(a):  # 登记"用户许可改某受保护文件"：写快照+事
         print(f"dry-run ok {rel} 当前 sha={file_sha(target)} 原话={a.original.strip()}")
         return
     snap = protected_snapshot()
+    old = snap.get(rel); was_dirty = isinstance(old, dict) and old.get("sha", "") != file_sha(target)
     snap[rel] = {"sha": file_sha(target), "original": a.original.strip(), "by": d["id"], "at": now_iso()}
     atomic_write(PROTECTED_FILE, json.dumps(snap, ensure_ascii=False, indent=2))
-    event(d, "confirm", file=rel, original=a.original.strip())
+    event(d, "confirm", file=rel, original=a.original.strip(), was_dirty=was_dirty)
     print(f"ok confirm {d['id']} {rel} sha={snap[rel]['sha']}")
 
 def audit_protected():  # 受保护文件改了但没 confirm → 报；只报不拦
@@ -329,13 +341,15 @@ def audit_protected():  # 受保护文件改了但没 confirm → 报；只报�
     return out
 
 def cmd_audit(a):  # 合规审计：只报不拦（V3–V9 见 review/2026-12-02-compliance-audit.md）
-    evs, first_ev = {}, None
+    evs, first_ev, confirms = {}, None, {}
     if EVENTS.exists():
         for ln in EVENTS.read_text(encoding="utf-8-sig", errors="replace").split("\n"):  # 不用 splitlines：U+2028 会拆坏行（评审 A5）
             try: r = json.loads(ln)
             except ValueError: continue
             if not isinstance(r, dict) or not isinstance(r.get("t"), str): continue
-            if isinstance(r.get("id"), str): evs[r["id"]] = r["t"]
+            if isinstance(r.get("id"), str):
+                evs[r["id"]] = r["t"]
+                if r.get("kind") == "confirm": confirms.setdefault(r["id"], []).append(r)
             first_ev = min(first_ev or r["t"], r["t"])
     found = 0
     for p in sorted(AGENTS.glob("*.json")):
@@ -376,6 +390,8 @@ def cmd_audit(a):  # 合规审计：只报不拦（V3–V9 见 review/2026-12-02
                 if marks != done: issues.append(("单子✓不符", f"文件 ✓{sorted(marks)} vs 记录 {sorted(done)}"))
         except Exception as e: issues.append(("坏数据", f"字段类型异常，跳过剩余检查（{type(e).__name__}）"))
         for code, detail in issues: print(f"{aid:34} {code:8} {detail}"); found += 1
+        for code, detail in audit_hints(d, confirms.get(aid, [])):
+            print(f"{aid:34} 提示·{code} {detail}")
     for f in sorted((ROOT / "stopguard").glob("*.json")) if (ROOT / "stopguard").is_dir() else []:
         try:
             if json.loads(f.read_text(encoding="utf-8-sig")).get("gave_up"): print(f"{f.stem:34} 守卫放行  Stop 守卫放行后会话已结束，卡可能仍未收尾"); found += 1

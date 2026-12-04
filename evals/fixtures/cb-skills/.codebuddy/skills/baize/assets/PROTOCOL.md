@@ -76,18 +76,20 @@ done 后：update / rotate / confirm 拒；note 允许但不改心跳；再 star
 | stop | 无 token 且无 `--force`→3；无 `--reason`→2 | 3 / 2 |
 | 任何 | 退出码 ≠0 = **没写**。先 `list --mine` 看状态，同一动作最多 3 次，仍败则 `note` 记原因转 `waiting`/`blocked` | — |
 
-**受保护文件确认**：`wb.py confirm --id … --token … --file <路径> --original "<用户许可原话>"` 把当前 sha256 + 原话写进 `protected.json`。受保护清单 = wb.py 的 `PROTECTED` 常量（AGENTS.md、CLAUDE.md、PROTOCOL.md、wb.py、SKILL.md、母本 PROTOCOL.md）。`audit` 比对当前 hash 与快照：不同报"未确认改动"，无快照报"未登记许可"。首次启用先 `confirm` 建基线。能力边界：这是**事后可发现**，不是事前强制——要真强制"改前必问"需 PreToolUse hook。
+**受保护文件确认**：`wb.py confirm --id … --token … --file <路径> --original "<用户许可原话>"` 把当前 sha256 + 原话写进 `protected.json`。受保护清单 = wb.py 的 `PROTECTED` 常量（AGENTS.md、CLAUDE.md、PROTOCOL.md、wb.py、SKILL.md、母本 PROTOCOL.md、母本 wb.py）。`audit` 比对当前 hash 与快照：不同报"未确认改动"，无快照报"未登记许可"；另给两类提示（不计 rc）：noplan 理由含运维/返工/修正/提交前/沿用却 confirm 受保护文件、confirm 事件标记旧快照 sha 与当前不同（先改后登记）。首次启用先 `confirm` 建基线。能力边界：这是**事后可发现**，不是事前强制——要真强制"改前必问"需 PreToolUse hook。
 
 ## 5. 工作流
 
 **需求单**：`start` 之后、开施工单之前，先分析（目标/约束/未知）、把会改变做法的疑问一次列完 ≤5 条问用户（能自己查的不问）、用人话总结、用户明确回"确认/可以/开始"才生效。写 `.workbench/plans/<日期>-<短名>.md`（模板 `模板-需求单.md`），确认原话抄进 `## 用户确认` 段内的 `- 原话：`。
 
-施工单门禁：必须写 `- 需求单：<相对路径>` 指向一份首行含"需求单"、有 `## 用户确认`、该段内 `- 原话：` 非空的文件；缺任一项 `start --plan` / `update --plan` / `plan` rc 2。`--nobrief "<理由>"` 显式跳过并记卡（audit 可见）。研究/评审/运维/生成类用 `--noplan`，不受此限。
+施工单门禁：必须写 `- 需求单：<相对路径>` 指向一份首行含"需求单"、有 `## 用户确认`、该段内 `- 原话：` 非空的文件；缺任一项 `start --plan` / `update --plan` / `plan` rc 2。`--nobrief "<理由>"` 显式跳过并记卡（audit 可见）。研究/评审/运维/生成类用 `--noplan`，不受此限；但改 `AGENTS.md` / `CLAUDE.md` / `PROTOCOL.md` / `wb.py` / `SKILL.md` / 母本 `wb.py` / 母本 `PROTOCOL.md` 一律施工单，禁 `--noplan`。
+
+验收命令至少要能检出一次失败态（负向 / 边界 / 拒绝路径），不能只测正常路径；只写"exit 0"不算验收。
 
 | | 验证单 | 施工单 |
 |---|---|---|
 | 什么时候 | 想法/路线没证实 | 验证单判"成立"后，或改动无需验证 |
-| 必填 | 首行含"验证单"；`- 假设：`一句可推翻；每步有判据 | `- 依据：`指向验证单结论/任务书；`- 需求单：`；每步有**验收命令 + 期望输出** |
+| 必填 | 首行含"验证单"；`- 假设：`一句可推翻；每步有判据 | `- 依据：`指向验证单结论/任务书；`- 需求单：`；每步有**验收命令 + 期望输出**，且至少一条能检出失败态 |
 | 测试 | 不写 | 只对已验证行为写，放实现步骤之后 |
 | 收尾 | `done --summary` 含成立/不成立/部分成立 + 依据 | 每步 `step --evidence "<实际输出>"`，全 ✓ 才能 done |
 

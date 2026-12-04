@@ -204,5 +204,39 @@ elif GROUP == "deskauth":
     check("非回环对口令放行", desk_mod.token_ok("192.168.1.9", tok, True, tok))
     check("对外网址带 token", f"token={tok}" in desk_mod.url_with_token("http://192.168.1.9:8788", wbdir))
 
+elif GROUP == "leftovers":
+    spec = __import__("importlib.util", fromlist=["spec_from_file_location"])
+    root = HERE.parents[1]
+    wspec = spec.spec_from_file_location("wb_leftovers", root / "skills" / "baize" / "assets" / "wb.py")
+    wb_mod = spec.module_from_spec(wspec); wspec.loader.exec_module(wb_mod)
+    dspec = spec.spec_from_file_location("wd_leftovers", root / "skills" / "baize" / "assets" / "watchdog.py")
+    wd_mod = spec.module_from_spec(dspec); dspec.loader.exec_module(wd_mod)
+    ws = T / "ws-left"; (ws / ".workbench").mkdir(parents=True, exist_ok=True)
+    captured = []
+    class _P: pid = 4242
+    def _fake_popen(args, **kw):
+        captured.append(args); return _P()
+    wd_mod.subprocess.Popen = _fake_popen
+    (ws / ".workbench" / "desk.host").write_text("0.0.0.0", encoding="utf-8")
+    wd_mod.run_desk(ws)
+    check("watchdog 保留对外 host", "--host" in captured[-1] and "0.0.0.0" in captured[-1])
+    (ws / ".workbench" / "desk.host").write_text("127.0.0.1", encoding="utf-8")
+    wd_mod.run_desk(ws)
+    check("watchdog 回环不加 host", "--host" not in captured[-1])
+    check("PROTECTED 含母本 wb.py", "skills/baize/assets/wb.py" in wb_mod.PROTECTED)
+    noplan_card = {"id": "t-left", "noplan": "运维：返工修正，沿用旧评审"}
+    cfs = [{"kind": "confirm", "id": "t-left", "file": "AGENTS.md", "t": "2026-12-04T00:00:00"}]
+    check("noplan确认提示", any("noplan确认" in c for c, _ in wb_mod.audit_hints(noplan_card, cfs)))
+    check("无confirm不提示", not wb_mod.audit_hints(noplan_card, []))
+    dirty_card = {"id": "t-left2"}
+    dirty_cfs = [{"kind": "confirm", "was_dirty": True}]
+    check("洗白提示", any("先改后confirm" in c for c, _ in wb_mod.audit_hints(dirty_card, dirty_cfs)))
+    ag = (root / "AGENTS.md").read_text(encoding="utf-8")
+    sk = (root / "skills" / "baize" / "SKILL.md").read_text(encoding="utf-8")
+    tpls = [root / ".workbench" / "plans" / "模板-施工单.md", root / "skills" / "baize" / "assets" / "plans" / "模板-施工单.md"]
+    check("AGENTS 禁 noplan 改保护", bool(re.search(r"禁\s+`?--noplan`?", ag)))
+    check("SKILL 写 done 后新轮", "新一轮" in sk)
+    check("模板要求失败态", all("失败态" in p.read_text(encoding="utf-8") for p in tpls))
+
 print(f"\n{GROUP}: {sum(results)}/{len(results)} PASS")
 sys.exit(0 if all(results) else 1)
