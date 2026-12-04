@@ -118,15 +118,15 @@ elif GROUP == "note-plan":
         "# 需求单 · 测试\n\n## 目标\n- 测门禁\n\n## 用户确认\n- 原话：确认开工\n- 时间：2026-12-03 14:00\n", encoding="utf-8")
     brief = "- 需求单：.workbench/plans/brief.md\n"
     plan = T / ".workbench" / "plans" / "p1.md"
-    plan.write_text("# 施工单 · 测试\n\n- 依据：门禁电池\n" + brief + "\n### S1 做事\n验收命令：echo ok\n期望输出：ok\n", encoding="utf-8")
+    plan.write_text("# 施工单 · 测试\n\n- 依据：门禁电池\n" + brief + "\n### 1 做事\n验收命令：echo ok\n期望输出：ok\n", encoding="utf-8")
     plan2 = T / ".workbench" / "plans" / "p2.md"
-    plan2.write_text("# 施工单 · 测试2\n\n- 依据：门禁电池\n" + brief + "\n### S1 做事\n验收命令：echo ok\n期望输出：ok\n", encoding="utf-8")
+    plan2.write_text("# 施工单 · 测试2\n\n- 依据：门禁电池\n" + brief + "\n### 1 做事\n验收命令：echo ok\n期望输出：ok\n", encoding="utf-8")
     nb = T / ".workbench" / "plans" / "p3.md"
-    nb.write_text("# 施工单 · 无需求单\n\n- 依据：门禁电池\n\n### S1 做事\n验收命令：echo ok\n期望输出：ok\n", encoding="utf-8")
+    nb.write_text("# 施工单 · 无需求单\n\n- 依据：门禁电池\n\n### 1 做事\n验收命令：echo ok\n期望输出：ok\n", encoding="utf-8")
     ub = T / ".workbench" / "plans" / "unconfirmed.md"
     ub.write_text("# 需求单 · 未确认\n\n## 用户确认\n- 原话：（待填）\n", encoding="utf-8")
     p4 = T / ".workbench" / "plans" / "p4.md"
-    p4.write_text("# 施工单 · 未确认需求\n\n- 依据：门禁电池\n- 需求单：.workbench/plans/unconfirmed.md\n\n### S1 做事\n验收命令：echo ok\n期望输出：ok\n", encoding="utf-8")
+    p4.write_text("# 施工单 · 未确认需求\n\n- 依据：门禁电池\n- 需求单：.workbench/plans/unconfirmed.md\n\n### 1 做事\n验收命令：echo ok\n期望输出：ok\n", encoding="utf-8")
     rc, out = run("start", "--id", "t-e", "--task", "缺需求单", "--plan", str(nb))
     check("施工单缺需求单 rc=2", rc == 2 and "需求单" in out, f"rc={rc}")
     rc, out = run("start", "--id", "t-f", "--task", "需求未确认", "--plan", str(p4))
@@ -134,21 +134,29 @@ elif GROUP == "note-plan":
     tpl = T / ".workbench" / "plans" / "tmpl.md"
     shutil.copy(pathlib.Path(__file__).resolve().parents[2] / "skills" / "baize" / "assets" / "plans" / "模板-需求单.md", tpl)
     p5 = T / ".workbench" / "plans" / "p5.md"
-    p5.write_text("# 施工单 · 抄模板\n\n- 依据：门禁电池\n- 需求单：.workbench/plans/tmpl.md\n\n### S1 做事\n验收命令：echo ok\n期望输出：ok\n", encoding="utf-8")
+    p5.write_text("# 施工单 · 抄模板\n\n- 依据：门禁电池\n- 需求单：.workbench/plans/tmpl.md\n\n### 1 做事\n验收命令：echo ok\n期望输出：ok\n", encoding="utf-8")
     rc, _ = run("start", "--id", "t-h", "--task", "抄模板当确认", "--plan", str(p5))
     check("照抄模板不算确认 rc=2", rc == 2, f"rc={rc}")
     cl = T / ".workbench" / "plans" / "crossline.md"
     cl.write_text("# 需求单 · 换行\n\n## 用户确认\n- 原话：\n- 时间：2026-12-03 14:00\n", encoding="utf-8")
     p6 = T / ".workbench" / "plans" / "p6.md"
-    p6.write_text("# 施工单 · 换行\n\n- 依据：门禁电池\n- 需求单：.workbench/plans/crossline.md\n\n### S1 做事\n验收命令：echo ok\n期望输出：ok\n", encoding="utf-8")
+    p6.write_text("# 施工单 · 换行\n\n- 依据：门禁电池\n- 需求单：.workbench/plans/crossline.md\n\n### 1 做事\n验收命令：echo ok\n期望输出：ok\n", encoding="utf-8")
     rc, _ = run("start", "--id", "t-i", "--task", "原话换行", "--plan", str(p6))
     check("原话空行不能顶替 rc=2", rc == 2, f"rc={rc}")
     outside = T / ".workbench" / "plans" / "outside.md"
     outside.write_text("# 需求单 · 段外原话\n\n## 用户确认\n- 时间：2026-12-03 14:00\n\n## 备注\n- 原话：确认开工\n", encoding="utf-8")
     p7 = T / ".workbench" / "plans" / "p7.md"
-    p7.write_text("# 施工单 · 段外\n\n- 依据：门禁电池\n- 需求单：.workbench/plans/outside.md\n\n### S1 做事\n验收命令：echo ok\n期望输出：ok\n", encoding="utf-8")
+    p7.write_text("# 施工单 · 段外\n\n- 依据：门禁电池\n- 需求单：.workbench/plans/outside.md\n\n### 1 做事\n验收命令：echo ok\n期望输出：ok\n", encoding="utf-8")
     rc, _ = run("start", "--id", "t-j", "--task", "段外原话", "--plan", str(p7))
     check("段外原话不算确认 rc=2", rc == 2, f"rc={rc}")
+    nbad = T / ".workbench" / "plans" / "num-bad.md"
+    nbad.write_text("# 施工单 · 字符编号\n\n- 依据：门禁电池\n" + brief + "\n### S1 做事\n验收命令：echo ok\n期望输出：ok\n", encoding="utf-8")
+    rc, out = run("start", "--id", "t-num-bad", "--task", "字符步号", "--plan", str(nbad))
+    check("S1 字符步号 rc=2", rc == 2 and "数字编号" in out, f"rc={rc}")
+    ngood = T / ".workbench" / "plans" / "num-good.md"
+    ngood.write_text("# 施工单 · 层级编号\n\n- 依据：门禁电池\n" + brief + "\n### 1.1 做事\n验收命令：echo ok\n期望输出：ok\n", encoding="utf-8")
+    rc, _ = run("start", "--id", "t-num-good", "--task", "层级步号", "--plan", str(ngood))
+    check("1.1 层级步号 rc=0", rc == 0, f"rc={rc}")
     rc, _ = run("start", "--id", "t-b", "--task", "单测试", "--plan", str(plan))
     check("start --plan rc=0", rc == 0)
     rc, _ = run("update", "--id", "t-b", "--plan", str(plan2))
@@ -162,7 +170,7 @@ elif GROUP == "note-plan":
     rc, _ = run("done", "--id", "t-b", "--summary", "1/1 步过，产物 .workbench/plans/p1.md", "--artifacts", ".workbench/plans/p1.md")
     check("走完单 done rc=0", rc == 0, f"rc={rc}")
     sp = T / ".workbench" / "plans" / "sp.md"
-    sp.write_text("# 验证单 · 测试\n\n- 假设：能跑\n\n### S1 试\n- 判据：ok\n- 验收：echo ok\n", encoding="utf-8")
+    sp.write_text("# 验证单 · 测试\n\n- 假设：能跑\n\n### 1 试\n- 判据：ok\n- 验收：echo ok\n", encoding="utf-8")
     rc, _ = run("start", "--id", "t-g", "--task", "验证单免需求单", "--plan", str(sp))
     check("验证单不需需求单 rc=0", rc == 0, f"rc={rc}")
 

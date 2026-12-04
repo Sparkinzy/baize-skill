@@ -70,8 +70,8 @@ done 后：update / rotate / confirm 拒；note 允许但不改心跳；再 star
 | start | id 非法→2；30 min 内活跃非 done→3（`--force` 例外）；无 `--plan` 也无 `--noplan`→2 | 2 / 3 |
 | update | 未 start→3；done→3；token 不符→3；working+reason→2；progress 格式错→2；eta 越界→2；同值 <30s→2 | 3 / 2 |
 | note | 未 start→3；token 不符→3；title/conclusion/evidence 缺或"无"→2 | 3 / 2 |
-| step | token 不符→3；未登记单/步号越界/重复/evidence<4 字→2 | 3 / 2 |
-| confirm | 未 start→3；done→3；纯 noplan 卡→3；token 不符→3；文件不在 `PROTECTED`→2；缺 `--original`→2 | 3 / 2 |
+| step | token 不符→3；未登记单/步号不在单内（只认 `1 / 1.1 / 1.1.1` 数字层级）/重复/evidence<4 字→2 | 3 / 2 |
+| confirm | 未 start→3；done→3；纯 noplan 卡→3；token 不符→3；改受保护文件缺施工单/对应主题评审/实测输出→3；文件不在 `PROTECTED`→2；缺 `--original`→2 | 3 / 2 |
 | done | token 不符→3；单未走完（`--aborted` 例外）/summary 无数字+路径/artifacts 不存在或绝对路径/子未收尾（`--force` 例外）→2 | 3 / 2 |
 | stop | 无 token 且无 `--force`→3；无 `--reason`→2 | 3 / 2 |
 | 任何 | 退出码 ≠0 = **没写**。先 `list --mine` 看状态，同一动作最多 3 次，仍败则 `note` 记原因转 `waiting`/`blocked` | — |
@@ -91,7 +91,8 @@ done 后：update / rotate / confirm 拒；note 允许但不改心跳；再 star
 | 测试 | 不写 | 只对已验证行为写，放实现步骤之后 |
 | 收尾 | `done --summary` 含成立/不成立/部分成立 + 依据 | 每步 `step --evidence "<实际输出>"`，全 ✓ 才能 done |
 
-- 按单子走：每步先跑验收命令，把实际输出关键行写进 `step --evidence`；单子外改动不做，要改先换单（`update --plan`，旧单 `--aborted`）。
+- 按单子走：步骤标题只用数字编号（`1 / 1.1 / 1.1.1 / 2.1`），禁 `S1` 等字符前缀；每步先跑验收命令，把实际输出关键行写进 `step --evidence`；单子外改动不做，要改先换单（`update --plan`，旧单 `--aborted`）。
+- 改受保护文件：`confirm` 还查调用卡施工单主题对应的 `VERIFY-<日期>-<主题>.md`、`accepted/<日期>-<主题>-rA.md`/`-rB.md`，且三份都要有"实测"和 `rc=`；缺一即 rc 3。主题 = 施工单名去日期前缀和 `-build` 后缀。
 - 换标只严不松：施工单改验证单，done 仍须全部 step 走完。
 - 证据防伪造：step 记 sha256(evidence)，同哈希复用标 `touch_suspect`。
 
@@ -116,7 +117,7 @@ WB="python .workbench/wb.py"
 $WB start  --id qw-leader --task "为 A001 出草稿并过 QA" --eta 40 --next "抽 3 seed"
 $WB start  --id qw-tooling --task "白泽印 v2 加锁" --plan .workbench/plans/2026-12-01-wb-v2.md
 $WB start  --id review/kimi --task "v2 评审" --noplan "评审，不改代码"
-$WB update --id qw-leader --progress "2/5" --next "S3 开包"
+$WB update --id qw-leader --progress "2/5" --next "3 开包"
 $WB update --id qw-leader --status blocked --reason "rd-prompt 58 分钟未返回" --blocked-on hive/rd-prompt
 $WB update --id qw-leader --status waiting --reason "等用户选 QA 模型" --question "QA 用 Jev 还是像素检查？"
 $WB note   --id qw-leader --title "抠图路线定型" --conclusion "棚拍图用 GrabCut v2" --evidence "实测 P0 报告 §8"

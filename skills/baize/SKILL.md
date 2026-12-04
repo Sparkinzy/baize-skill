@@ -12,7 +12,7 @@ user-invocable: true
 allowed-tools: Bash(python *wb.py:*), Bash(python *desk.py:*), Bash(python *watchdog.py:*)
 metadata:
   title: 白泽
-  version: 2.4.0
+  version: 2.5.0
 ---
 
 # 白泽（Baize）
@@ -52,7 +52,7 @@ $WB start --id <client>-<role>-<短名> --task "<动词+对象+验收>" --plan <
 $WB start --id … --task "…" --noplan "<理由>"                                    # 研究/评审/运维/生成
 $WB update --id … --progress "N/N" --next "…"
 $WB note   --id … --title … --conclusion … --evidence …
-$WB step   --id … --n <k> --evidence "<实际输出>"
+$WB step   --id … --n <数字步号> --evidence "<实际输出>"   # 1 / 1.1 / 1.1.1，不用 S1
 $WB done   --id … --summary "<数字+对象+路径>" --artifacts "<相对路径>"
 ```
 
@@ -85,4 +85,4 @@ python <项目>/.workbench/wb.py hooks --client workbuddy|dsh|claude-code
 
 ## 维护者
 
-改协议或母本：施工单 → ≥2 份带实测评审 → `VERIFY.md` → `accepted/` → `tools/sync_baize.py` 同步 → push。回归评测与安装维护见 README；实现义务见 `.workbench/review/IMPLEMENTATION.md`。
+改协议或母本：施工单 → ≥2 份带实测评审 → `VERIFY.md` → `accepted/` → `tools/sync_baize.py --from-project <项目>/.workbench` 同步母本 → push（只跑默认参数只刷 fixture）。回归评测与安装维护见 README；实现义务见 `.workbench/review/IMPLEMENTATION.md`。

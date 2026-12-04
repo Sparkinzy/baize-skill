@@ -18,7 +18,8 @@ FIELDS = ("task", "progress", "next", "reason", "cwd", "title", "summary", "arti
 START_ONLY = ("client", "role", "parent")
 ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_\-/]{0,63}$")
 PROGRESS_RE = re.compile(r"^\d+/\d+$|^P\d")
-STEP_RE = re.compile(r"^###\s*S(\d+)\b.*$", re.M)
+STEP_RE = re.compile(r"^###\s*(\d+(?:\.\d+)*)(?:\s+.*)?$", re.M)
+ANY_HEAD_RE = re.compile(r"^###\s*(.*)$", re.M)
 
 def die(msg, code=2): print(msg); sys.exit(code)
 def now_iso(): return datetime.now(timezone.utc).astimezone().isoformat(timespec="milliseconds")
@@ -28,6 +29,16 @@ def age_of(iso):
 def rel(p):
     try: return Path(p).resolve().relative_to(ROOT.parent).as_posix()
     except Exception: return str(Path(p).resolve())
+def norm_step(v):
+    """步号归一：新编号 1 / 1.1；旧卡 S1 读入时也归一，审计不炸历史。"""
+    s = str(v); m = re.fullmatch(r"S?(\d+(?:\.\d+)*)", s)
+    return m.group(1) if m else s
+
+def step_ids(pl):
+    ids = pl.get("ids")
+    if isinstance(ids, list) and ids: return [norm_step(x) for x in ids]
+    return [str(i) for i in range(1, pl.get("total", 0) + 1)]
+
 def check_id(aid):
     if not ID_RE.match(aid) or "__" in aid or "//" in aid or aid.endswith("/") or ":" in aid:
         die(f"id 非法：{aid!r}（字母数字开头 A-Za-z0-9_-/ ≤64；禁 : __ // 尾/）")
@@ -90,8 +101,12 @@ def validate(sup, status, cur=None):
 def parse_plan(path):
     txt = Path(path).read_text(encoding="utf-8-sig")
     mode = "spike" if "验证单" in txt.split("\n", 1)[0] else "build"
-    heads = list(STEP_RE.finditer(txt))
-    steps = [(int(m.group(1)), txt[m.start(): heads[i + 1].start() if i + 1 < len(heads) else len(txt)]) for i, m in enumerate(heads)]
+    all_heads = list(ANY_HEAD_RE.finditer(txt))
+    bad_heads = [m.group(1).strip() for m in all_heads if not STEP_RE.match(m.group(0))]
+    if bad_heads: die("步骤标题必须是数字编号（1 / 1.1 / 1.1.1 / 2.1），不用 S1 等字符前缀：" + ", ".join(bad_heads[:3]))
+    heads = [STEP_RE.match(m.group(0)) for m in all_heads if STEP_RE.match(m.group(0))]
+    raw_heads = [m for m in all_heads if STEP_RE.match(m.group(0))]
+    steps = [(m.group(1), txt[raw_heads[i].start(): raw_heads[i + 1].start() if i + 1 < len(raw_heads) else len(txt)]) for i, m in enumerate(heads)]
     need = ("判据", "验收") if mode == "spike" else ("验收",)
     return mode, steps, [n for n, b in steps if not any(k in b for k in need)]
 def brief_missing(txt, root):
@@ -127,8 +142,8 @@ def register_plan(d, path, nobrief=""):
     p = Path(path)
     if not p.exists(): die(f"单子不存在：{p}")
     mode, steps, missing = parse_plan(p)
-    if not steps: die("单子没有 `### S1` 步骤")
-    if missing: die(f"S{', S'.join(map(str, missing))} 缺" + ("判据/验收" if mode == "spike" else "验收命令"))
+    if not steps: die("单子没有数字编号步骤（要写 `### 1`，不是 `### S1`）")
+    if missing: die(f"{', '.join(missing)} 缺" + ("判据/验收" if mode == "spike" else "验收命令"))
     txt = p.read_text(encoding="utf-8-sig")
     if mode == "spike" and "假设" not in txt.split("## ", 1)[0]: die("验证单开头必须 `- 假设：…`")
     if mode == "build":
@@ -137,30 +152,33 @@ def register_plan(d, path, nobrief=""):
         why = "" if nobrief else brief_missing(txt, ROOT.parent)
         if why: die(why + "。先写需求单、列出疑问问用户、总结并经用户确认，再开施工单；接续历史单用 --nobrief \"<理由>\"（会记进卡）", 2)
         if nobrief: d["nobrief"] = nobrief
-    d["plan"] = {"path": rel(p), "mode": mode, "total": len(steps), "done": []}
+    d["plan"] = {"path": rel(p), "mode": mode, "total": len(steps), "ids": [norm_step(n) for n, _ in steps], "done": []}
     d["progress"] = f"步骤 0/{len(steps)}"
     print("提醒：第一性原理——代码极简、命名通俗、禁生僻词；只砍无实测证据的防御代码，门禁之魂一条不减（CHARTER §11）")
 def record_step(d, n, evidence):
     pl = d.get("plan")
     if not pl: die("没有登记单子")
-    if not 1 <= n <= pl["total"]: die(f"S{n} 不在 1–S{pl['total']}")
-    if n in pl["done"]: die(f"S{n} 已记录")
-    if not evidence or len(evidence.strip()) < 4: die(f"S{n} 必须 --evidence（实际输出）")
+    ids = step_ids(pl); sid = norm_step(n)
+    if sid not in ids: die(f"{sid} 不在步骤编号：{', '.join(ids)}")
+    done = [norm_step(x) for x in pl["done"]]
+    if sid in done: die(f"{sid} 已记录")
+    if not evidence or len(evidence.strip()) < 4: die(f"{sid} 必须 --evidence（实际输出）")
     ev_hash = hashlib.sha256(evidence.strip().encode()).hexdigest()
     if ev_hash in pl.get("ev_hashes", []): d["touch_suspect"] = True  # 复用证据标疑，不拒写
     pl.setdefault("ev_hashes", []).append(ev_hash)
-    pl["done"].append(n)
+    pl["done"].append(sid)
     f = ROOT.parent / pl["path"]; lk = lock(f.with_name(f.name + ".lock"))
     try:
         txt = f.read_text(encoding="utf-8-sig")
-        line = f"- {datetime.now().strftime('%H:%M')} S{n} ✓ {evidence.strip()}\n"; head = "## 执行记录"
+        line = f"- {datetime.now().strftime('%H:%M')} {sid} ✓ {evidence.strip()}\n"; head = "## 执行记录"
         if head in txt:
             i = txt.index(head) + len(head); txt = txt[:i] + "\n" + line + txt[i:].lstrip("\n")
         else: txt = txt.rstrip("\n") + f"\n\n{head}（白泽印追加，执行者不手改）\n{line}"
         atomic_write(f, txt)
     finally: os.close(lk)
     d["progress"] = f"步骤 {len(pl['done'])}/{pl['total']}"
-    d["next"] = f"执行 S{min(n + 1, pl['total'])}" if len(pl["done"]) < pl["total"] else "总验收 → done"
+    nxt = ids[ids.index(sid) + 1] if ids.index(sid) + 1 < len(ids) else ""
+    d["next"] = f"执行 {nxt}" if nxt else "总验收 → done"
 
 # ---------- 子命令 ----------
 def cmd_init(a):
@@ -250,6 +268,32 @@ def file_sha(p):
     try: return hashlib.sha256(Path(p).read_bytes()).hexdigest()[:16]
     except OSError: return ""
 
+def check_review_ready(d):  # 改受保护文件须有本施工单主题对应的评审齐备（PROTOCOL §11）
+    miss = []
+    pl = d.get("plan")
+    if not isinstance(pl, dict) or not pl.get("path"):
+        die(f"{d['id']} 改受保护文件须先有施工单+评审；缺：施工单", 3)
+    f = ROOT.parent / pl["path"]
+    if not f.is_file(): die(f"{d['id']} 施工单文件不存在：{pl['path']}", 3)
+    txt = f.read_text(encoding="utf-8-sig")
+    if not any("评审" in m.group(1) for m in ANY_HEAD_RE.finditer(txt)):
+        miss.append("施工单评审步骤")
+    stem = re.sub(r"^\d{4}-\d{2}-\d{2}-", "", f.stem)
+    theme = re.sub(r"-(build|spike|work)$", "", stem)
+    day = (re.match(r"(\d{4}-\d{2}-\d{2})-", f.name).group(1)
+           if re.match(r"(\d{4}-\d{2}-\d{2})-", f.name) else now_iso()[:10])
+    rv = ROOT / "review"; acc = rv / "accepted"
+    verify = rv / f"VERIFY-{day}-{theme}.md"
+    rA = acc / f"{day}-{theme}-rA.md"; rB = acc / f"{day}-{theme}-rB.md"
+    if not verify.is_file(): miss.append(verify.name)
+    if not rA.is_file(): miss.append(rA.name)
+    if not rB.is_file(): miss.append(rB.name)
+    for p in (verify, rA, rB):  # 防空壳：三份都要有实测命令与退出码
+        if p.is_file():
+            body = p.read_text(encoding="utf-8-sig")
+            if "实测" not in body or "rc=" not in body: miss.append(f"{p.name} 缺实测")
+    if miss: die(f"{d['id']} 改受保护文件须先有施工单+评审；缺：{', '.join(miss)}", 3)
+
 def cmd_confirm(a):  # 登记"用户许可改某受保护文件"：写快照+事件；只记许可，不拦写入
     d, p = load(a.id)
     if not p.exists(): die(f"{a.id} 还没 start", 3)
@@ -258,6 +302,7 @@ def cmd_confirm(a):  # 登记"用户许可改某受保护文件"：写快照+事
     if d.get("noplan") and not d.get("plan"): die(f"{a.id} 是 noplan 卡；改受保护文件要开施工单", 3)
     rel = (a.file or "").replace("\\", "/")
     if rel not in PROTECTED: die(f"{rel} 不在受保护清单：{', '.join(PROTECTED)}")
+    check_review_ready(d)
     target = ROOT.parent / rel
     if not target.exists(): die(f"受保护文件不存在：{rel}")
     if not (a.original or "").strip(): die("confirm 须 --original \"<用户许可原话>\"")
@@ -326,8 +371,9 @@ def cmd_audit(a):  # 合规审计：只报不拦（V3–V9 见 review/2026-12-02
                 if isinstance(pd, dict) and pd.get("status") == "done": issues.append(("孤儿子卡", f"父 {par} 已 done，子仍 {d.get('status')}"))
             pl = d.get("plan")
             if isinstance(pl, dict) and isinstance(pl.get("path"), str) and isinstance(pl.get("done"), list) and (ROOT.parent / pl["path"]).exists():
-                marks = {int(n) for n in re.findall(r"^- \d{2}:\d{2} S(\d+) ✓", (ROOT.parent / pl["path"]).read_text(encoding="utf-8-sig"), re.M)}
-                if marks != set(pl["done"]): issues.append(("单子✓不符", f"文件 ✓{sorted(marks)} vs 记录 {sorted(pl['done'])}"))
+                marks = {norm_step(n) for n in re.findall(r"^- \d{2}:\d{2} S?(\d+(?:\.\d+)*) ✓", (ROOT.parent / pl["path"]).read_text(encoding="utf-8-sig"), re.M)}
+                done = {norm_step(x) for x in pl["done"]}
+                if marks != done: issues.append(("单子✓不符", f"文件 ✓{sorted(marks)} vs 记录 {sorted(done)}"))
         except Exception as e: issues.append(("坏数据", f"字段类型异常，跳过剩余检查（{type(e).__name__}）"))
         for code, detail in issues: print(f"{aid:34} {code:8} {detail}"); found += 1
     for f in sorted((ROOT / "stopguard").glob("*.json")) if (ROOT / "stopguard").is_dir() else []:
@@ -457,7 +503,8 @@ def _cmd_main(a):
     if a.cmd == "done":
         pl = d.get("plan")
         if pl and len(pl["done"]) < pl["total"] and not a.aborted and not pl.get("aborted"):
-            die(f"单未走完：{', '.join('S' + str(n) for n in range(1, pl['total'] + 1) if n not in pl['done'])}。中止用 --aborted")
+            ids = step_ids(pl); done = {norm_step(x) for x in pl["done"]}
+            die(f"单未走完：{', '.join(x for x in ids if x not in done)}。中止用 --aborted")
         summ = (sup.get("summary") or "").strip()
         if not summ: die("done 必须 --summary（数字+对象+路径）")
         if not a.aborted and not (re.search(r"\d", summ) and re.search(r"[\\/\.]", summ)): die("summary 须含数字和路径")
@@ -497,7 +544,7 @@ def main():
     sub.choices["update"].add_argument("--nobrief")
     sub.choices["done"].add_argument("--force", action="store_true")
     s = sub.add_parser("plan"); s.add_argument("--id", required=True); s.add_argument("--file", required=True); s.add_argument("--token"); s.add_argument("--nobrief")
-    s = sub.add_parser("step"); s.add_argument("--id", required=True); s.add_argument("--n", type=int, required=True); s.add_argument("--evidence", required=True); s.add_argument("--token")
+    s = sub.add_parser("step"); s.add_argument("--id", required=True); s.add_argument("--n", required=True); s.add_argument("--evidence", required=True); s.add_argument("--token")
     n = sub.add_parser("note"); n.add_argument("--id", required=True); n.add_argument("--token")
     for k in ("title", "conclusion", "evidence", "decision", "todo"): n.add_argument(f"--{k}", default=None)
     l = sub.add_parser("list"); l.add_argument("--mine")

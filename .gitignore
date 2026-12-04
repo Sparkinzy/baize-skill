@@ -26,6 +26,9 @@ skills/baize/assets/.workbench/
 skills/baize/assets/plans/*
 !skills/baize/assets/plans/模板-*.md
 
+# 一次性脚本/探针/草稿（用完可整体删）
+tmp/
+
 # skill-up 运行产物与技能打包产物
 .skill-up*
 .skill-lock.json.bak-*
