@@ -1,6 +1,6 @@
 # 白泽图 · Workspace Agent Protocol
 
-> 凡在本工作区工作的 agent，不论客户端，一律遵守本文件。规则只在此处定义；操作入口见 `SKILL.md`，项目说明见 `README.md`，历史与验收记录见仓库 `review/`。
+> 凡在本工作区工作的 agent，不论客户端，一律遵守本文件。规则只在此处定义；操作入口见 `SKILL.md`，项目说明见 `README.md`。
 > 版本锚：`python .workbench/wb.py version`。
 
 ## 0. 总则
@@ -161,4 +161,4 @@ $WB hooks --client workbuddy|dsh|claude-code [--dry-run]
 
 ## 11. 修订
 
-改本协议或母本：先开验证单或施工单 → ≥2 份带实测对抗评审 → `VERIFY.md` → `accepted/` → 同步母本并 push。仓库修订纳入同一流程，不受理"只改仓库不留记录"。历史、验收与实现义务见仓库 `review/`。
+改本协议或母本：先开验证单或施工单 → ≥2 份带实测对抗评审 → `VERIFY.md` → `accepted/` → 同步母本并 push。仓库修订纳入同一流程，不受理"只改仓库不留记录"。
